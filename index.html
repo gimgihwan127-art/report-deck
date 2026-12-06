@@ -102,6 +102,15 @@ dialog td:first-child{white-space:pre-line;color:var(--brand);width:46%}
 dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
 dialog .row button{border:1px solid var(--brand);background:none;color:var(--brand);padding:7px 18px}
 dialog .row .p{background:var(--brand);color:#fff}
+dialog .row .p:disabled{opacity:.4;cursor:default}
+.mlist{list-style:none;margin:0;padding:0;counter-reset:m;max-height:40vh;overflow:auto}
+.mlist li{display:grid;grid-template-columns:2em 1fr auto auto auto;align-items:center;gap:4px;border-top:1px solid #0002;padding:7px 0;counter-increment:m}
+.mlist li:last-child{border-bottom:1px solid #0002}
+.mlist li::before{content:counter(m,decimal-leading-zero);color:var(--brand);font-variant-numeric:tabular-nums}
+.mlist li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mlist li small{color:#55544f;margin-left:8px}
+.mlist button{background:none;border:0;color:var(--brand);padding:2px 8px}.mlist button:disabled{opacity:.25}
+.mlist .wait{color:#55544f}
+.mopt{display:grid;gap:6px}.mopt input:disabled+*,.mopt label:has(input:disabled){opacity:.45}
 
 /* ───── 슬라이드 공통 ───── */
 .slide{width:1600px;height:900px;position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--font);font-weight:400;letter-spacing:-.015em;line-height:1.5;text-align:left;flex:none}
@@ -349,6 +358,7 @@ table.t .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap
     <button id="bUndo" disabled title="Ctrl+Z">되돌리기</button>
     <button id="bNew">새 보고서</button>
     <button id="bOpen">불러오기</button>
+    <button id="bMerge" title="여러 파워포인트를 이 양식 하나로 합치기">PPT 합치기</button>
     <button id="bSave">파일로 저장</button>
     <button id="bPpt" title="파워포인트 파일로 저장 (글자 수정 가능)">PPT</button>
     <button id="bPdf">PDF</button>
@@ -429,6 +439,17 @@ table.t .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap
 </table>
 <p>슬라이드의 글자는 눌러서 바로 고칠 수 있고, 사진은 눌러서 중심을 맞추거나 다른 슬라이드로 끌어 옮길 수 있습니다. 내용이 넘치면 글자 크기 조정, 레이아웃 변경, 슬라이드 나누기 순서로 알아서 맞춥니다.</p>
 <div class="row"><button class="p" data-close>닫기</button></div></div></dialog>
+<dialog id="dMerge"><div class="in"><h2>PPT 합치기</h2>
+<p style="margin:0 0 14px">파워포인트 파일을 여러 개 골라 순서를 정하면, 글·표·사진을 뽑아 이 양식으로 한 보고서를 만듭니다.</p>
+<ol id="mList" class="mlist"></ol>
+<button class="drop" id="mAdd" style="margin:10px 0 16px">파워포인트 파일 고르기 (.pptx, 여러 개 가능)</button>
+<div class="mopt">
+<label><input type="radio" name="mWhere" value="add" checked> 지금 보고서 뒤에 이어 붙이기</label>
+<label><input type="radio" name="mWhere" value="new"> 새 보고서로 합치기</label>
+<label><input type="checkbox" id="mSec" checked> 파일마다 구분 페이지 넣기 (각 파일의 첫 장 제목 사용)</label>
+</div>
+<div class="row"><button data-close>취소</button><button class="p" id="mGo" disabled>합치기</button></div></div></dialog>
+<input type="file" id="fmerge" multiple hidden accept=".pptx">
 <dialog id="dAsk"><div class="in"><h2 id="askT"></h2><p id="askP"></p><div class="row"><button data-close>취소</button><button class="p" id="askY"></button></div></div></dialog>
 
 <script>
@@ -1172,13 +1193,13 @@ function autoPlace(ms){ // 파일 이름 → 슬라이드 제목/내용 매칭, 
 }
 async function handleFiles(files,at=null,caret=null){
   files=[...files].sort((a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}));
-  const ms=[],bad=[];let textIn='';snap();
+  const ms=[],bad=[],decks=[];let textIn='';snap();
   if(files.length>1||files.some(f=>f.size>2e7))toast('파일을 읽고 있어요…');
   for(const f of files){
     try{
       if(/\.html?$/i.test(f.name)){await openDeck(f);return}
       if(/\.(docx)$/i.test(f.name))textIn+=(textIn?'\n\n':'')+await readDocx(f);
-      else if(/\.(pptx)$/i.test(f.name))textIn+=(textIn?'\n\n':'')+await readPptx(f);
+      else if(/\.(pptx)$/i.test(f.name))decks.push(await readPptx(f));
       else if(/\.csv$/i.test(f.name))textIn+=(textIn?'\n\n':'')+'# '+f.name.replace(/\.csv$/i,'')+'\n'+csv(await decode(f));
       else if(/\.(txt|md|tsv)$/i.test(f.name)||/^text\//.test(f.type))textIn+=(textIn?'\n\n':'')+await decode(f);
       else if(/^(image|video)\//.test(f.type)||/\.(mp4|webm|mov|m4v|jpe?g|png|gif|webp|svg|bmp|avif)$/i.test(f.name))ms.push(await addMedia(f));
@@ -1186,7 +1207,8 @@ async function handleFiles(files,at=null,caret=null){
     }catch(e){console.error(e);bad.push(f.name)}
   }
   let msg='';
-  if(textIn){if(S.sample||!S.text.trim()){if(S.sample){const keep=new Set([...textIn.matchAll(/\[(?:사진|영상): (.+?)\]/g)].map(m=>m[1]));ms.forEach(m=>keep.add(m.name));S.media=S.media.filter(m=>keep.has(m.name));}S.text=textIn;S.ov=[];deck=null;S.sample=false}else S.text=S.text.trimEnd()+'\n\n'+textIn;msg='문서를 불러왔어요'}
+  if(decks.length){const t=await pptText(decks,{fresh:S.sample||!S.text.trim()});if(t)textIn=t+(textIn?'\n\n'+textIn:'')}
+  if(textIn){if(S.sample||!S.text.trim()){if(S.sample){const keep=new Set([...textIn.matchAll(/\[(?:사진|영상): (.+?)\]/g)].map(m=>m[1]));ms.forEach(m=>keep.add(m.name));S.media=S.media.filter(m=>keep.has(m.name));}S.text=textIn;S.ov=[];deck=null;S.sample=false}else appendText(textIn);msg=decks.length?`PPT ${decks.length}개(${decks.reduce((a,d)=>a+d.slides.length,0)}장)를 합쳤어요. 이 양식으로 다시 그렸습니다`:'문서를 불러왔어요'}
   if(ms.length){
     if(at!=null){insertAt(at,ms);msg=`${ms.length}개를 넣었어요`}
     else if(caret!=null){const L=S.text;S.text=L.slice(0,caret)+(caret&&L[caret-1]!=='\n'?'\n':'')+ms.map(tokenOf).join('\n')+'\n'+L.slice(caret);msg=`${ms.length}개를 넣었어요`}
@@ -1227,24 +1249,79 @@ async function readDocx(file){
   }
   return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
+/* 파워포인트 읽기: 슬라이드별 제목·글·표·사진을 뽑아 두고, 원고로 옮기는 건 pptText에서 한다 */
 async function readPptx(file){
-  const z=await unzip(file),out=[],base=file.name.replace(/\.pptx$/i,'');
-  const n=z.names.filter(k=>/^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a,b)=>+a.match(/(\d+)\.xml/)[1]-+b.match(/(\d+)\.xml/)[1]);
-  for(const[i,k]of n.entries()){
-    const x=await z.xml(k),rel=await relMap(z,k.replace('slides/','slides/_rels/')+'.rels');let title='',body=[];
+  const z=await unzip(file),base=file.name.replace(/\.pptx$/i,'').trim(),slides=[];
+  let n=z.names.filter(k=>/^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a,b)=>+a.match(/(\d+)\.xml/)[1]-+b.match(/(\d+)\.xml/)[1]);
+  try{ // 파워포인트에서 순서를 바꿨으면 파일 번호가 아니라 발표 순서를 따른다
+    const px=await z.xml('ppt/presentation.xml'),pr=await relMap(z,'ppt/_rels/presentation.xml.rels');
+    const ord=[...px.getElementsByTagName('p:sldId')].map(e=>pr[e.getAttribute('r:id')]).filter(Boolean).map(t=>'ppt/'+t.replace(/^\/?(ppt\/)?/,''));
+    if(ord.length&&ord.every(k=>n.includes(k)))n=ord;
+  }catch(_){}
+  for(const k of n){
+    const x=await z.xml(k);if(!x||x.documentElement.getAttribute('show')==='0')continue; // 숨긴 슬라이드는 건너뛴다
+    const rel=await relMap(z,k.replace('slides/','slides/_rels/')+'.rels');let title='',body=[],rows=[],media=[];
     for(const sp of x.getElementsByTagName('p:sp')){
       const ty=sp.getElementsByTagName('p:ph')[0]?.getAttribute('type')||'';if(/sldNum|dt|ftr/.test(ty))continue;
-      const ps=[...sp.getElementsByTagName('a:p')].map(p=>[...p.getElementsByTagName('a:t')].map(t=>t.textContent).join('').trim()).filter(Boolean);
-      if(/title/i.test(ty)&&ty!=='subTitle'&&!title)title=ps.join(' ');else body.push(...ps.map(t=>({t,s:ty==='subTitle'})));
+      const ps=[...sp.getElementsByTagName('a:p')].map(p=>[...p.getElementsByTagName('a:t')].map(t=>t.textContent).join('').replace(/\s+/g,' ').trim()).filter(Boolean);
+      if(/title/i.test(ty)&&ty!=='subTitle'&&!title)title=ps.join(' ');else body.push(...ps);
     }
-    if(!title&&body.length)title=body.shift().t;
-    out.push(i===0?title||base:`\n# ${title||'슬라이드 '+(i+1)}`);
-    body.forEach(b=>out.push(i===0||b.t.length>70?b.t:`- ${b.t}`));
-    for(const tb of x.getElementsByTagName('a:tbl'))for(const r of tb.getElementsByTagName('a:tr'))out.push([...r.getElementsByTagName('a:tc')].map(c=>[...c.getElementsByTagName('a:t')].map(t=>t.textContent).join('').trim()||' ').join('\t'));
-    let c=0;const done=new Set();
-    for(const e of x.getElementsByTagName('*')){const id=e.nodeName==='a:blip'?e.getAttribute('r:embed'):/media$/.test(e.nodeName)&&e.getAttribute('r:embed')||null;if(id&&rel[id]&&!done.has(rel[id])){done.add(rel[id]);const m=await zipMedia(z,'ppt/'+rel[id].replace(/^\.\.\//,''),`${base}_${i+1}_${++c}`);if(m)out.push(tokenOf(m))}}
+    for(const tb of x.getElementsByTagName('a:tbl'))for(const r of tb.getElementsByTagName('a:tr'))rows.push([...r.getElementsByTagName('a:tc')].map(c=>[...c.getElementsByTagName('a:t')].map(t=>t.textContent).join('').replace(/\s+/g,' ').trim()||' '));
+    const done=new Set();
+    for(const e of x.getElementsByTagName('*')){const id=e.nodeName==='a:blip'?e.getAttribute('r:embed'):/media$/.test(e.nodeName)&&e.getAttribute('r:embed')||null;
+      if(id&&rel[id]&&!done.has(rel[id])&&!/^https?:/.test(rel[id])){done.add(rel[id]);media.push('ppt/'+rel[id].replace(/^(\.\.\/)+/,'').replace(/^\/?ppt\//,''))}}
+    if(!title&&body.length&&body[0].length<=60)title=body.shift();
+    if(title||body.length||rows.length||media.length)slides.push({title,body,rows,media});
   }
-  return out.join('\n');
+  return{base,z,slides};
+}
+const romanOf=n=>n<=10?ROM[n-1]:['XI','XII','XIII','XIV','XV','XVI','XVII'][n-11]||String(n);
+function headStyle(){ // 지금 원고가 슬라이드 제목을 어떤 모양으로 쓰는지 따라 한다
+  if(S.sample||!S.text.trim())return null;
+  const d=parse(S.text),t=(d.slides.find(s=>s.kind==='body'&&s.title)||d.slides.find(s=>s.kind==='section'&&s.title))?.title;
+  const toks=S.text.split('\n').map(lexLine);
+  let n=Math.max(0,...toks.filter(x=>x.t==='num').map(x=>x.n)),r=toks.filter(x=>x.t==='roman').length,h=0;
+  const k=t?.t||'plain';
+  if(k==='md'){const p='#'.repeat(t.lv);return{sl:x=>`${p} ${x}`,sec:x=>`${p} ${x}`}}
+  if(k==='num')return{sl:x=>`${++n}. ${x}`,sec:x=>`${romanOf(++r)}. ${x}`,solo:x=>`${romanOf(++r)}. ${x}`};
+  if(k==='roman')return{sl:x=>`${romanOf(++r)}. ${x}`,sec:x=>`${romanOf(++r)}. ${x}`};
+  if(k==='box')return{sl:x=>`□ ${x}`,sec:x=>`□ ${x}`};
+  if(k==='han')return{sl:x=>`${HAN[h++%HAN.length]}. ${x}`,sec:x=>`${HAN[h++%HAN.length]}. ${x}`};
+  return{sl:x=>x,sec:x=>x};
+}
+const HEADY=/^\s*(#|\d{1,2}\s*[.．)]|\(\d|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]|[IVX]{1,4}\s*[.．]|[□■▣◆◇❏\[【<〈《]|제\s*\d+\s*[장절]|[가-하][.)]\s|>|※|-{3,})/;
+const bodyLine=t=>{t=t.replace(/^[-–•·▪●○◦▶►✓✔➤→*]\s*/,'');return t.length<=70||HEADY.test(t)?`- ${t}`:t};
+function appendText(t){ // 원고 끝에 잇되, 마지막이 ‘감사합니다’ 같은 마침 장이면 그 앞에 넣는다
+  const d=parse(S.text),last=d.slides[d.slides.length-1];
+  if(last&&last.kind==='end'&&last.start>0){const L=S.text.split('\n'),at=last.start;L.splice(at,0,...(L[at-1]?.trim()?['']:[]),...t.split('\n'),'');S.text=L.join('\n')}
+  else S.text=S.text.trimEnd()+'\n\n'+t;
+}
+async function pptText(decks,{sections=true,fresh=false}={}){ // 여러 파워포인트를 한 원고로 잇는다
+  const st=fresh?null:headStyle(),out=[],many=decks.length>1;
+  const sl=st?st.sl:x=>`${sections&&many?'##':'#'} ${x}`,sec=st?st.sec:x=>`# ${x}`;
+  const short=x=>x.replace(/\s+/g,' ').trim().slice(0,60);
+  for(const[fi,d]of decks.entries()){
+    let ss=d.slides.slice();const f=ss[0];
+    const titleLike=f&&f.title&&!f.rows.length&&f.body.length<=3&&f.body.every(b=>b.length<=60);
+    const mediaOf=async(s,i)=>{const o=[];let c=0;for(const p of s.media){const m=await zipMedia(d.z,p,`${d.base}_${i+1}_${++c}`);if(m)o.push(tokenOf(m))}return o};
+    if(!st&&fi===0){ // 새 보고서: 첫 파일의 표지를 그대로 쓴다
+      out.push(titleLike?f.title:d.base);
+      if(titleLike){f.body.forEach(b=>out.push(b));out.push(...await mediaOf(f,0));ss=ss.slice(1)}
+      if(sections&&many)out.push('',sec(short(titleLike?f.title:d.base)));
+    }else if(sections){
+      out.push('',sec(short(titleLike?f.title:d.base)));
+      if(titleLike){out.push(...await mediaOf(f,0));ss=ss.slice(1)}
+    }
+    for(const s of ss){
+      const i=d.slides.indexOf(s),t=short(s.title||`${d.base} ${i+1}`),md=await mediaOf(s,i);
+      const empty=!s.body.length&&!s.rows.length&&!md.length;
+      out.push('',empty&&st?.solo?st.solo(t):sl(t)); // 제목만 있는 장은 구분 페이지가 된다
+      s.body.forEach(b=>out.push(bodyLine(b)));
+      s.rows.forEach(r=>out.push(r.length>1?r.join('\t'):bodyLine(r[0])));
+      out.push(...md);
+    }
+  }
+  return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
 
 /* ═════════ 6. 저장 · 불러오기 ═════════ */
@@ -1470,6 +1547,38 @@ $('#bClear').onclick=clearAll;
 $('#bNew').onclick=()=>S.sample||!S.text.trim()?clearAll():ask('새 보고서를 시작할까요?','지금 보고서는 화면에서 사라집니다. 남겨두려면 먼저 ‘파일로 저장’을 눌러 주세요.','새로 시작',clearAll);
 $('#bOpen').onclick=()=>$('#fopen').click();
 $('#fopen').onchange=e=>{if(e.target.files.length)handleFiles(e.target.files);e.target.value=''};
+/* PPT 합치기: 파일을 먼저 읽어 장 수를 보여주고, 순서를 정한 뒤 한 번에 원고로 옮긴다 */
+let mQ=[];
+function mPaint(){
+  const blank=S.sample||!S.text.trim();
+  $('#mList').innerHTML=mQ.map((q,i)=>`<li><span title="${esc(q.name)}">${esc(q.name)}<small class="${q.d||q.err?'':'wait'}">${q.err?'읽을 수 없는 파일':q.d?`${q.d.slides.length}장`:'읽는 중…'}</small></span><button data-mi="${i}" data-mo="up" aria-label="위로" ${i?'':'disabled'}>↑</button><button data-mi="${i}" data-mo="down" aria-label="아래로" ${i<mQ.length-1?'':'disabled'}>↓</button><button data-mi="${i}" data-mo="rm" aria-label="빼기">×</button></li>`).join('');
+  const add=document.querySelector('[name=mWhere][value=add]');add.disabled=blank;if(blank)document.querySelector('[name=mWhere][value=new]').checked=true;
+  $('#mGo').disabled=!mQ.some(q=>q.d)||mQ.some(q=>!q.d&&!q.err);
+  $('#mAdd').textContent=mQ.length?'파일 더 고르기':'파워포인트 파일 고르기 (.pptx, 여러 개 가능)';
+}
+$('#bMerge').onclick=()=>{mQ=[];mPaint();$('#dMerge').showModal()};
+$('#mAdd').onclick=()=>$('#fmerge').click();
+$('#fmerge').onchange=e=>{
+  const fs=[...e.target.files].filter(f=>/\.pptx$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}));e.target.value='';
+  if(!fs.length){toast('.pptx 파일만 합칠 수 있어요. 옛 .ppt 파일은 파워포인트에서 .pptx로 다시 저장해 주세요.',5000);return}
+  fs.forEach(f=>{const q={name:f.name};mQ.push(q);readPptx(f).then(d=>q.d=d,err=>{console.error(err);q.err=1}).then(mPaint)});mPaint();
+};
+$('#mList').onclick=e=>{const b=e.target.closest('[data-mo]');if(!b)return;const i=+b.dataset.mi,o=b.dataset.mo;
+  if(o==='rm')mQ.splice(i,1);else{const j=o==='up'?i-1:i+1;[mQ[i],mQ[j]]=[mQ[j],mQ[i]]}mPaint()};
+$('#mGo').onclick=async()=>{
+  const decks=mQ.filter(q=>q.d).map(q=>q.d),fresh=document.querySelector('[name=mWhere]:checked').value==='new'||S.sample||!S.text.trim();
+  const go=async()=>{$('#mGo').disabled=true;toast('합치는 중…',60000);
+    try{snap();
+      const t=await pptText(decks,{fresh,sections:$('#mSec').checked});
+      if(S.sample){const keep=new Set([...t.matchAll(/\[(?:사진|영상): (.+?)\]/g)].map(m=>m[1]));S.media=S.media.filter(m=>keep.has(m.name))} // 예시 사진은 비운다
+      if(fresh){S.ov=[];deck=null}
+      if(fresh)S.text=t;else appendText(t);S.sample=false;$('#dMerge').close();render();persist();
+      const n=decks.reduce((a,d)=>a+d.slides.length,0);toast(`PPT ${decks.length}개, ${n}장을 합쳐 슬라이드 ${flat.length}장으로 만들었어요`,5000);
+      $('#src').scrollTop=fresh?0:$('#src').scrollHeight}
+    catch(err){console.error(err);toast('합치지 못했어요. 파일을 다시 골라 주세요.',5000)}
+    finally{$('#mGo').disabled=false}};
+  if(fresh&&!S.sample&&S.text.trim()){$('#dMerge').close();ask('새 보고서로 합칠까요?','지금 보고서는 화면에서 사라집니다. 남겨두려면 먼저 ‘파일로 저장’을 눌러 주세요. 되돌리기로 돌아올 수도 있어요.','새로 합치기',go)}else go();
+};
 $('#bSave').onclick=async()=>{const b=await exportHTML();dl(b,fname()+'.html');toast(`저장했어요 (${(b.size/1048576).toFixed(1)}MB). 이 파일 하나로 발표와 수정이 됩니다`,5000)};
 $('#bPdf').onclick=()=>window.print();
 let pptBusy=false;
