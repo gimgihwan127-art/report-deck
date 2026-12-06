@@ -358,7 +358,7 @@ table.t .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap
     <button id="bUndo" disabled title="Ctrl+Z">되돌리기</button>
     <button id="bNew">새 보고서</button>
     <button id="bOpen">불러오기</button>
-    <button id="bMerge" title="여러 파워포인트를 이 양식 하나로 합치기">PPT 합치기</button>
+    <button id="bMerge" title="여러 파워포인트·리포트덱 파일을 이 양식 하나로 합치기">PPT 합치기</button>
     <button id="bSave">파일로 저장</button>
     <button id="bPpt" title="파워포인트 파일로 저장 (글자 수정 가능)">PPT</button>
     <button id="bPdf">PDF</button>
@@ -440,16 +440,16 @@ table.t .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap
 <p>슬라이드의 글자는 눌러서 바로 고칠 수 있고, 사진은 눌러서 중심을 맞추거나 다른 슬라이드로 끌어 옮길 수 있습니다. 내용이 넘치면 글자 크기 조정, 레이아웃 변경, 슬라이드 나누기 순서로 알아서 맞춥니다.</p>
 <div class="row"><button class="p" data-close>닫기</button></div></div></dialog>
 <dialog id="dMerge"><div class="in"><h2>PPT 합치기</h2>
-<p style="margin:0 0 14px">파워포인트 파일을 여러 개 골라 순서를 정하면, 글·표·사진을 뽑아 이 양식으로 한 보고서를 만듭니다.</p>
+<p style="margin:0 0 14px">파워포인트 파일이나 리포트덱에서 저장한 .html 파일을 여러 개 골라 순서를 정하면, 이 양식으로 한 보고서를 만듭니다. 리포트덱 파일은 사진 자리와 레이아웃 설정까지 그대로 가져옵니다.</p>
 <ol id="mList" class="mlist"></ol>
-<button class="drop" id="mAdd" style="margin:10px 0 16px">파워포인트 파일 고르기 (.pptx, 여러 개 가능)</button>
+<button class="drop" id="mAdd" style="margin:10px 0 16px">파일 고르기 (파워포인트 .pptx · 리포트덱 .html, 여러 개 가능)</button>
 <div class="mopt">
 <label><input type="radio" name="mWhere" value="add" checked> 지금 보고서 뒤에 이어 붙이기</label>
 <label><input type="radio" name="mWhere" value="new"> 새 보고서로 합치기</label>
 <label><input type="checkbox" id="mSec" checked> 파일마다 구분 페이지 넣기 (각 파일의 첫 장 제목 사용)</label>
 </div>
 <div class="row"><button data-close>취소</button><button class="p" id="mGo" disabled>합치기</button></div></div></dialog>
-<input type="file" id="fmerge" multiple hidden accept=".pptx">
+<input type="file" id="fmerge" multiple hidden accept=".pptx,.html,.htm">
 <dialog id="dAsk"><div class="in"><h2 id="askT"></h2><p id="askP"></p><div class="row"><button data-close>취소</button><button class="p" id="askY"></button></div></div></dialog>
 
 <script>
@@ -1193,11 +1193,14 @@ function autoPlace(ms){ // 파일 이름 → 슬라이드 제목/내용 매칭, 
 }
 async function handleFiles(files,at=null,caret=null){
   files=[...files].sort((a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}));
+  if(files.some(f=>/\.html?$/i.test(f.name))){ // 리포트덱 파일: 빈 화면이면 그대로 열고, 보고서가 있으면 합치기 창으로
+    if(files.length===1&&(S.sample||!S.text.trim()))return openDeck(files[0]);
+    return openMerge(files.filter(f=>/\.(html?|pptx)$/i.test(f.name)));
+  }
   const ms=[],bad=[],decks=[];let textIn='';snap();
   if(files.length>1||files.some(f=>f.size>2e7))toast('파일을 읽고 있어요…');
   for(const f of files){
     try{
-      if(/\.html?$/i.test(f.name)){await openDeck(f);return}
       if(/\.(docx)$/i.test(f.name))textIn+=(textIn?'\n\n':'')+await readDocx(f);
       else if(/\.(pptx)$/i.test(f.name))decks.push(await readPptx(f));
       else if(/\.csv$/i.test(f.name))textIn+=(textIn?'\n\n':'')+'# '+f.name.replace(/\.csv$/i,'')+'\n'+csv(await decode(f));
@@ -1207,14 +1210,15 @@ async function handleFiles(files,at=null,caret=null){
     }catch(e){console.error(e);bad.push(f.name)}
   }
   let msg='';
-  if(decks.length){const t=await pptText(decks,{fresh:S.sample||!S.text.trim()});if(t)textIn=t+(textIn?'\n\n'+textIn:'')}
+  let marks=[];const from=tailAt();
+  if(decks.length){const r=await pptText(decks,{fresh:S.sample||!S.text.trim()});marks=r.marks;if(r.text)textIn=r.text+(textIn?'\n\n'+textIn:'')}
   if(textIn){if(S.sample||!S.text.trim()){if(S.sample){const keep=new Set([...textIn.matchAll(/\[(?:사진|영상): (.+?)\]/g)].map(m=>m[1]));ms.forEach(m=>keep.add(m.name));S.media=S.media.filter(m=>keep.has(m.name));}S.text=textIn;S.ov=[];deck=null;S.sample=false}else appendText(textIn);msg=decks.length?`PPT ${decks.length}개(${decks.reduce((a,d)=>a+d.slides.length,0)}장)를 합쳤어요. 이 양식으로 다시 그렸습니다`:'문서를 불러왔어요'}
   if(ms.length){
     if(at!=null){insertAt(at,ms);msg=`${ms.length}개를 넣었어요`}
     else if(caret!=null){const L=S.text;S.text=L.slice(0,caret)+(caret&&L[caret-1]!=='\n'?'\n':'')+ms.map(tokenOf).join('\n')+'\n'+L.slice(caret);msg=`${ms.length}개를 넣었어요`}
     else msg=autoPlace(ms);
   }
-  render();persist();
+  applyMarks(marks,from);render();persist();
   if(bad.length)toast(`열 수 없는 파일: ${bad.join(', ')}. ${bad.some(b=>/hwp/i.test(b))?'한글 파일은 내용을 복사해 붙여넣어 주세요.':'JPG·PNG·MP4로 바꾼 뒤 다시 넣어 주세요.'}`,6000);
   else if(msg)toast(msg);
 }
@@ -1276,18 +1280,26 @@ async function readPptx(file){
   return{base,z,slides};
 }
 const romanOf=n=>n<=10?ROM[n-1]:['XI','XII','XIII','XIV','XV','XVI','XVII'][n-11]||String(n);
-function headStyle(){ // 지금 원고가 슬라이드 제목을 어떤 모양으로 쓰는지 따라 한다
-  if(S.sample||!S.text.trim())return null;
-  const d=parse(S.text),t=(d.slides.find(s=>s.kind==='body'&&s.title)||d.slides.find(s=>s.kind==='section'&&s.title))?.title;
-  const toks=S.text.split('\n').map(lexLine);
-  let n=Math.max(0,...toks.filter(x=>x.t==='num').map(x=>x.n)),r=toks.filter(x=>x.t==='roman').length,h=0;
-  const k=t?.t||'plain';
-  if(k==='md'){const p='#'.repeat(t.lv);return{sl:x=>`${p} ${x}`,sec:x=>`${p} ${x}`}}
-  if(k==='num')return{sl:x=>`${++n}. ${x}`,sec:x=>`${romanOf(++r)}. ${x}`,solo:x=>`${romanOf(++r)}. ${x}`};
-  if(k==='roman')return{sl:x=>`${romanOf(++r)}. ${x}`,sec:x=>`${romanOf(++r)}. ${x}`};
-  if(k==='box')return{sl:x=>`□ ${x}`,sec:x=>`□ ${x}`};
-  if(k==='han')return{sl:x=>`${HAN[h++%HAN.length]}. ${x}`,sec:x=>`${HAN[h++%HAN.length]}. ${x}`};
-  return{sl:x=>x,sec:x=>x};
+function headStyle(text){ // 원고가 슬라이드 제목을 어떤 모양으로 쓰는지 따라 한다 (sub는 슬라이드 안 소제목)
+  if(!text.trim())return null;
+  const d=parse(text),t=(d.slides.find(s=>s.kind==='body'&&s.title)||d.slides.find(s=>s.kind==='section'&&s.title))?.title;
+  const toks=text.split('\n').map(lexLine);
+  let n=Math.max(0,...toks.filter(x=>x.t==='num').map(x=>x.n)),r=toks.filter(x=>x.t==='roman').length,h=0,q=0;
+  const k=t?.t||'plain',par=x=>`(${++q}) ${x}`;
+  if(k==='md'){const p='#'.repeat(t.lv);return{sl:x=>`${p} ${x}`,sec:x=>`${p} ${x}`,sub:t.lv<=2?x=>`${'#'.repeat(t.lv+2)} ${x}`:par,md:1}}
+  if(k==='num')return{sl:x=>`${++n}. ${x}`,sec:x=>`${romanOf(++r)}. ${x}`,solo:x=>`${romanOf(++r)}. ${x}`,sub:par};
+  if(k==='roman')return{sl:x=>`${romanOf(++r)}. ${x}`,sec:x=>`${romanOf(++r)}. ${x}`,sub:par};
+  if(k==='box')return{sl:x=>`□ ${x}`,sec:x=>`□ ${x}`,sub:par};
+  if(k==='han')return{sl:x=>`${HAN[h++%HAN.length]}. ${x}`,sec:x=>`${HAN[h++%HAN.length]}. ${x}`,sub:par};
+  return{sl:x=>x,sec:x=>x,sub:par,plain:1};
+}
+/* 리포트덱으로 저장한 .html 파일 읽기: 원고·사진·슬라이드별 설정(레이아웃, 옮긴 사진 자리)을 그대로 가져온다 */
+async function readDeckHTML(file){
+  const t=await file.text(),mk='id="embedded">',a=t.indexOf(mk),b=t.indexOf('<'+'/script>',a);
+  if(a<0||b<0)throw new Error('not a deck');
+  const o=JSON.parse(t.slice(a+mk.length,b));if(!o||typeof o.text!=='string')throw new Error('not a deck');
+  const d=parse(o.text);
+  return{base:file.name.replace(/\.html?$/i,'').trim(),o,d,slides:d.slides.filter(s=>s.kind==='body'||s.kind==='section')};
 }
 const HEADY=/^\s*(#|\d{1,2}\s*[.．)]|\(\d|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]|[IVX]{1,4}\s*[.．]|[□■▣◆◇❏\[【<〈《]|제\s*\d+\s*[장절]|[가-하][.)]\s|>|※|-{3,})/;
 const bodyLine=t=>{t=t.replace(/^[-–•·▪●○◦▶►✓✔➤→*]\s*/,'');return t.length<=70||HEADY.test(t)?`- ${t}`:t};
@@ -1296,11 +1308,46 @@ function appendText(t){ // 원고 끝에 잇되, 마지막이 ‘감사합니다
   if(last&&last.kind==='end'&&last.start>0){const L=S.text.split('\n'),at=last.start;L.splice(at,0,...(L[at-1]?.trim()?['']:[]),...t.split('\n'),'');S.text=L.join('\n')}
   else S.text=S.text.trimEnd()+'\n\n'+t;
 }
-async function pptText(decks,{sections=true,fresh=false}={}){ // 여러 파워포인트를 한 원고로 잇는다
-  const st=fresh?null:headStyle(),out=[],many=decks.length>1;
-  const sl=st?st.sl:x=>`${sections&&many?'##':'#'} ${x}`,sec=st?st.sec:x=>`# ${x}`;
-  const short=x=>x.replace(/\s+/g,' ').trim().slice(0,60);
+const short60=x=>(x||'').replace(/\s+/g,' ').trim().slice(0,60);
+async function deckMedia(d){ // 리포트덱 파일 속 사진을 이름이 겹치지 않게 들여오고, 원고 속 이름·사진 번호를 바꿔 준다
+  const names=new Map(),ids={};
+  const add=async name=>{if(names.has(name))return names.get(name);const m=d.o.media?.find(x=>x.name===name);if(!m){names.set(name,name);return name}
+    const b=await(await fetch(m.data)).blob(),{data,...r}=m,nu={...r,id:uid(),name:cleanName(r.name),blob:b,url:URL.createObjectURL(b)};
+    S.media.push(nu);ids[r.id]=nu.id;names.set(name,nu.name);return nu.name};
+  const line=async l=>{const t=lexLine(l,0);return t.t==='media'?l.replace(t.name,await add(t.name)):l};
+  const ov=o=>{if(!o)return null;const x={...o};if(x.free){const f={};for(const k in x.free)if(ids[k])f[ids[k]]=x.free[k];if(Object.keys(f).length)x.free=f;else{delete x.free;if(x.frame==='Z')delete x.frame}}return Object.keys(x).length?x:null};
+  return{line,ov};
+}
+async function pptText(decks,{sections=true,fresh=false}={}){ // 여러 파워포인트·리포트덱 파일을 한 원고로 잇는다
+  let st=fresh?null:headStyle(S.text);const out=[],marks=[],many=decks.length>1;decks=decks.slice();
+  if(fresh&&decks[0]?.o){ // 새 보고서인데 첫 파일이 리포트덱 파일이면 그 원고를 그대로 바탕으로 쓴다
+    const d=decks.shift(),{line,ov}=await deckMedia(d),L=[];
+    for(const l of d.o.text.split('\n'))L.push(await line(l));
+    out.push(L.join('\n').trimEnd());d.d.slides.forEach((s,i)=>{const o=ov(d.o.ov?.[i]);if(o&&s.title)marks.push({t:short60(s.title.text),o})});
+    st=headStyle(out[0]);
+  }
+  const sl=st?st.sl:x=>`${sections&&many?'##':'#'} ${x}`,sec=st?st.sec:x=>`# ${x}`,subOf=st?st.sub:x=>`${sections&&many?'####':'###'} ${x}`;
+  const short=short60;
   for(const[fi,d]of decks.entries()){
+    if(d.o){ // 리포트덱 파일: 슬라이드 제목만 이 원고 모양으로 바꾸고 본문 줄은 그대로 옮긴다
+      const{line,ov}=await deckMedia(d),cv=d.d.slides.find(s=>s.kind==='cover');
+      const ttl=short(cv?.title?.text||d.d.title||d.base),L=d.o.text.split('\n');
+      if(!st&&fi===0&&!out.length){out.push(ttl);for(const x of cv?.subs||[])out.push(x.text);if(sections&&many)out.push('',sec(ttl))}
+      else if(sections)out.push('',sec(ttl));
+      for(const[i,s]of d.d.slides.entries()){
+        if(s.kind==='section'){out.push('',sec(short(s.title.text)));continue}
+        if(s.kind!=='body')continue; // 표지·마침 장은 빼고 이어 붙인다
+        out.push('',s.title?sl(short(s.title.text)):'---');
+        for(const t of s.toks){
+          if(t.t==='hr'||t.t==='blank')continue;
+          if(t.gap&&!st?.plain&&out[out.length-1]!=='')out.push('');
+          if(t.role==='sub'&&['md','roman','num','box','han','paren'].includes(t.t))out.push(subOf(t.text));
+          else{const l=await line(L[t.ln]);out.push(t.t==='md'?bodyLine(t.text):l)}
+        }
+        if(s.title){const o=ov(d.o.ov?.[i]);if(o)marks.push({t:short(s.title.text),o})} // 사진을 들여온 뒤라야 사진 번호를 바꿀 수 있다
+      }
+      continue;
+    }
     let ss=d.slides.slice();const f=ss[0];
     const titleLike=f&&f.title&&!f.rows.length&&f.body.length<=3&&f.body.every(b=>b.length<=60);
     const mediaOf=async(s,i)=>{const o=[];let c=0;for(const p of s.media){const m=await zipMedia(d.z,p,`${d.base}_${i+1}_${++c}`);if(m)o.push(tokenOf(m))}return o};
@@ -1321,7 +1368,12 @@ async function pptText(decks,{sections=true,fresh=false}={}){ // 여러 파워�
       out.push(...md);
     }
   }
-  return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  return{text:out.join('\n').replace(/\n{3,}/g,'\n\n').trim(),marks};
+}
+const tailAt=()=>{if(!S.text.trim()||S.sample)return 0;const d=parse(S.text),n=d.slides.length;return d.slides[n-1]?.kind==='end'?n-1:n}; // 이어 붙일 자리(슬라이드 번호)
+function applyMarks(marks,from=0){ // 들여온 슬라이드의 레이아웃·배경·사진 자리 설정을 새 위치에 다시 붙인다
+  if(!marks.length)return;render();
+  let p=from;for(const m of marks){const j=deck.slides.findIndex((s,k)=>k>=p&&s.title&&short60(s.title.text)===m.t&&!S.ov[k]);if(j>=0){S.ov[j]=m.o;p=j+1}}
 }
 
 /* ═════════ 6. 저장 · 불러오기 ═════════ */
@@ -1551,29 +1603,31 @@ $('#fopen').onchange=e=>{if(e.target.files.length)handleFiles(e.target.files);e.
 let mQ=[];
 function mPaint(){
   const blank=S.sample||!S.text.trim();
-  $('#mList').innerHTML=mQ.map((q,i)=>`<li><span title="${esc(q.name)}">${esc(q.name)}<small class="${q.d||q.err?'':'wait'}">${q.err?'읽을 수 없는 파일':q.d?`${q.d.slides.length}장`:'읽는 중…'}</small></span><button data-mi="${i}" data-mo="up" aria-label="위로" ${i?'':'disabled'}>↑</button><button data-mi="${i}" data-mo="down" aria-label="아래로" ${i<mQ.length-1?'':'disabled'}>↓</button><button data-mi="${i}" data-mo="rm" aria-label="빼기">×</button></li>`).join('');
+  $('#mList').innerHTML=mQ.map((q,i)=>`<li><span title="${esc(q.name)}">${esc(q.name)}<small class="${q.d||q.err?'':'wait'}">${q.err?(/\.html?$/i.test(q.name)?'리포트덱에서 저장한 파일이 아니에요':'읽을 수 없는 파일'):q.d?`${q.d.o?'리포트덱 · ':''}${q.d.slides.length}장`:'읽는 중…'}</small></span><button data-mi="${i}" data-mo="up" aria-label="위로" ${i?'':'disabled'}>↑</button><button data-mi="${i}" data-mo="down" aria-label="아래로" ${i<mQ.length-1?'':'disabled'}>↓</button><button data-mi="${i}" data-mo="rm" aria-label="빼기">×</button></li>`).join('');
   const add=document.querySelector('[name=mWhere][value=add]');add.disabled=blank;if(blank)document.querySelector('[name=mWhere][value=new]').checked=true;
   $('#mGo').disabled=!mQ.some(q=>q.d)||mQ.some(q=>!q.d&&!q.err);
-  $('#mAdd').textContent=mQ.length?'파일 더 고르기':'파워포인트 파일 고르기 (.pptx, 여러 개 가능)';
+  $('#mAdd').textContent=mQ.length?'파일 더 고르기':'파일 고르기 (파워포인트 .pptx · 리포트덱 .html, 여러 개 가능)';
 }
-$('#bMerge').onclick=()=>{mQ=[];mPaint();$('#dMerge').showModal()};
+function mQueue(files){
+  const fs=[...files].filter(f=>/\.(pptx|html?)$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}));
+  if(!fs.length){toast('.pptx 파일이나 리포트덱에서 저장한 .html 파일을 골라 주세요. 옛 .ppt 파일은 파워포인트에서 .pptx로 다시 저장해 주세요.',5000);return}
+  fs.forEach(f=>{const q={name:f.name};mQ.push(q);(/\.pptx$/i.test(f.name)?readPptx(f):readDeckHTML(f)).then(d=>q.d=d,err=>{console.error(err);q.err=1}).then(mPaint)});mPaint();
+}
+function openMerge(files){mQ=[];mPaint();$('#dMerge').showModal();if(files?.length)mQueue(files)}
+$('#bMerge').onclick=()=>openMerge();
 $('#mAdd').onclick=()=>$('#fmerge').click();
-$('#fmerge').onchange=e=>{
-  const fs=[...e.target.files].filter(f=>/\.pptx$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}));e.target.value='';
-  if(!fs.length){toast('.pptx 파일만 합칠 수 있어요. 옛 .ppt 파일은 파워포인트에서 .pptx로 다시 저장해 주세요.',5000);return}
-  fs.forEach(f=>{const q={name:f.name};mQ.push(q);readPptx(f).then(d=>q.d=d,err=>{console.error(err);q.err=1}).then(mPaint)});mPaint();
-};
+$('#fmerge').onchange=e=>{const fs=e.target.files;mQueue(fs);e.target.value=''};
 $('#mList').onclick=e=>{const b=e.target.closest('[data-mo]');if(!b)return;const i=+b.dataset.mi,o=b.dataset.mo;
   if(o==='rm')mQ.splice(i,1);else{const j=o==='up'?i-1:i+1;[mQ[i],mQ[j]]=[mQ[j],mQ[i]]}mPaint()};
 $('#mGo').onclick=async()=>{
   const decks=mQ.filter(q=>q.d).map(q=>q.d),fresh=document.querySelector('[name=mWhere]:checked').value==='new'||S.sample||!S.text.trim();
   const go=async()=>{$('#mGo').disabled=true;toast('합치는 중…',60000);
     try{snap();
-      const t=await pptText(decks,{fresh,sections:$('#mSec').checked});
+      const{text:t,marks}=await pptText(decks,{fresh,sections:$('#mSec').checked});
       if(S.sample){const keep=new Set([...t.matchAll(/\[(?:사진|영상): (.+?)\]/g)].map(m=>m[1]));S.media=S.media.filter(m=>keep.has(m.name))} // 예시 사진은 비운다
       if(fresh){S.ov=[];deck=null}
-      if(fresh)S.text=t;else appendText(t);S.sample=false;$('#dMerge').close();render();persist();
-      const n=decks.reduce((a,d)=>a+d.slides.length,0);toast(`PPT ${decks.length}개, ${n}장을 합쳐 슬라이드 ${flat.length}장으로 만들었어요`,5000);
+      const from=fresh?0:tailAt();if(fresh)S.text=t;else appendText(t);S.sample=false;$('#dMerge').close();applyMarks(marks,from);render();persist();
+      const n=decks.reduce((a,d)=>a+d.slides.length,0);toast(`파일 ${decks.length}개, ${n}장을 합쳐 슬라이드 ${flat.length}장으로 만들었어요`,5000);
       $('#src').scrollTop=fresh?0:$('#src').scrollHeight}
     catch(err){console.error(err);toast('합치지 못했어요. 파일을 다시 골라 주세요.',5000)}
     finally{$('#mGo').disabled=false}};
