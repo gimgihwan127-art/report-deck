@@ -213,6 +213,18 @@ table.t .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap
 .m .ops{position:absolute;right:0;top:0;display:none}
 .m:hover .ops,.m:focus-within .ops{display:flex}
 .m .ops button{border:0;background:#000c;color:#fff;padding:8px 16px;font-size:24px}
+/* 자유 배치: 편집 화면에서 사진을 끌어 옮기고 모서리·변을 잡아 크기를 바꾼다 */
+.mz.free{pointer-events:none;overflow:visible}.mz.free .m{pointer-events:auto}
+.card .m{cursor:move;touch-action:none}
+.card .m:hover,.card .m.drag{outline:calc(2px/var(--s,1)) dashed #fff;outline-offset:calc(-2px/var(--s,1))}
+.card .m.drag{z-index:6;opacity:.92}
+.m .rz{display:none;position:absolute;width:calc(16px/var(--s,1));height:calc(16px/var(--s,1));background:#fff;border:calc(2px/var(--s,1)) solid #111;z-index:3}
+.card .m:hover .rz,.card .m.drag .rz{display:block}
+.rz[data-rz*=n]{top:0}.rz[data-rz*=s]{bottom:0}.rz[data-rz*=w]{left:0}.rz[data-rz*=e]{right:0}
+.rz[data-rz=n],.rz[data-rz=s]{left:50%;translate:-50% 0}.rz[data-rz=e],.rz[data-rz=w]{top:50%;translate:0 -50%}
+.rz[data-rz=nw],.rz[data-rz=se]{cursor:nwse-resize}.rz[data-rz=ne],.rz[data-rz=sw]{cursor:nesw-resize}.rz[data-rz=n],.rz[data-rz=s]{cursor:ns-resize}.rz[data-rz=e],.rz[data-rz=w]{cursor:ew-resize}
+.zone{position:absolute;z-index:5;border:calc(2px/var(--s,1)) dashed #fff;background:color-mix(in srgb,var(--brand) 45%,transparent);color:#fff;display:grid;place-items:center;font-size:40px;pointer-events:none;box-shadow:0 0 0 1px #0006}
+.fpan{position:absolute;background:color-mix(in srgb,var(--bg) 90%,transparent);border-radius:12px}
 .scr{position:absolute;inset:0;background:linear-gradient(180deg,#0009 0,#0003 34%,#0003 55%,#000a 100%);pointer-events:none}
 .circ{position:absolute;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.25;border:1.5px solid var(--rule);background:var(--white);color:var(--brand)}
 .circ.first{background:var(--pan);color:var(--pani);border:0}
@@ -426,8 +438,8 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
 const COLORS=['#2522CB','#17181C','#0B5A43','#8A1538','#B4380F','#0B4F8A'];
-const FRAME={cover:'표지',agenda:'목차',section:'구분 페이지',end:'마침',A:'제목 왼쪽',B:'제목 위',C:'사진 왼쪽',D:'사진 절반',E:'사진 겹침',F:'사진 전면',G:'제목 왼쪽 + 사진',H:'숫자 강조',I:'사진 모음',J:'크게 보기',K:'원형 비교',L:'한 문장',M:'자료 오른쪽'};
-const FTHEME={A:['light','blue'],B:['light','grey'],C:['blue','light'],D:['grey','blue'],E:['light','grey'],F:['photo'],G:['blue','light'],H:['grey','light','blue'],I:['light','blue'],J:['blue','light'],K:['light','grey'],L:['blue','light'],M:['light','blue']};
+const FRAME={cover:'표지',agenda:'목차',section:'구분 페이지',end:'마침',A:'제목 왼쪽',B:'제목 위',C:'사진 왼쪽',D:'사진 절반',E:'사진 겹침',F:'사진 전면',G:'제목 왼쪽 + 사진',H:'숫자 강조',I:'사진 모음',J:'크게 보기',K:'원형 비교',L:'한 문장',M:'자료 오른쪽',Z:'자유 배치'};
+const FTHEME={A:['light','blue'],B:['light','grey'],C:['blue','light'],D:['grey','blue'],E:['light','grey'],F:['photo'],G:['blue','light'],H:['grey','light','blue'],I:['light','blue'],J:['blue','light'],K:['light','grey'],L:['blue','light'],M:['light','blue'],Z:['light','blue']};
 /* 디자인 테마. 새 테마는 여기에 하나 더 등록하고 .th-<id> 스타일을 쓰면 된다 */
 const THEMES={
   cobalt:{name:'코발트',sw:['#2522CB','#E8E7E2'],skip:[],bg:{light:'밝은 배경',blue:'대표 색 배경',grey:'회색 배경'},fixed:{cover:'blue',section:'blue',end:'blue',agenda:'light'},ft:{},lay:{}},
@@ -629,7 +641,7 @@ function facts(s,ov){
   const bl=s.groups.flatMap(g=>g.blocks), ch=b=>b.t==='para'?b.toks.reduce((a,t)=>a+t.text.length,0):b.t==='list'?b.items.reduce((a,t)=>a+t.text.length+14+(t.sub||[]).reduce((x,y)=>x+y.text.length+8,0),0):b.items?b.items.reduce((a,i)=>a+i.key.text.length+i.val.text.length+16,0):b.t==='table'?b.rows.length*46:(b.tok?.text.length||0);
   const kpi=bl.find(b=>b.t==='kpi'), media=s.media.map(M).filter(Boolean);
   const heads=s.groups.filter(g=>g.head).length;
-  return{bl,kpi,media,heads,viz:kpi&&vizOf(kpi,ov),load:bl.reduce((a,b)=>a+ch(b),0),kinds:new Set(bl.map(b=>b.t)),
+  return{bl,kpi,media,heads,free:ov?.free,viz:kpi&&vizOf(kpi,ov),load:bl.reduce((a,b)=>a+ch(b),0),kinds:new Set(bl.map(b=>b.t)),
     table:bl.find(b=>b.t==='table'),time:bl.find(b=>b.t==='time'),defs:bl.find(b=>b.t==='defs'),list:bl.find(b=>b.t==='list')};
 }
 function mosaic(ms,w,h,gap=10){ // 모든 비율을 최대한 자르지 않는 배치
@@ -689,6 +701,7 @@ function candidates(s,F,ctx){
       c.E-=12;c.G-=14;c.M-=14;
     }else{if(n>=4)c.I=80;else if(n===3)c.I=62;else delete c.I}
     if(n>3){c.E-=20;c.G-=14;c.C-=10}
+    if(F.free)c.Z=200;
   }
   for(const k in c){if(k===ctx.p1)c[k]-=15;else if(k===ctx.p2)c[k]-=5}
   TH().skip.forEach(k=>delete c[k]);
@@ -722,15 +735,42 @@ function mediaHTML(ms,w,h,{x=0,y=0,solo,cls='',gap=10}={}){
     if(solo){const k=Math.min(w/m.w,h/m.h);W=m.w*k;H=m.h*k;X=w-W}
     list=[{x:X,y:Y,w:W,h:H,m}];
   }else list=mosaic(ms,w,h,gap).cells;
-  return`<div class="mz ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">`+list.map(c=>{
+  return`<div class="mz ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">`+list.map(figHTML).join('')+'</div>';
+}
+const RZ=['nw','n','ne','e','se','s','sw','w'].map(k=>`<i class="rz" data-rz="${k}"></i>`).join('');
+function figHTML(c){
     const m=c.m,a=m.w/m.h,loss=Math.abs(Math.log(a/(c.w/c.h)));
     const ct=(m.fit||(m.flat&&loss>.06?'contain':'cover'))==='contain';
     const st=`left:${c.x.toFixed(1)}px;top:${c.y.toFixed(1)}px;width:${c.w.toFixed(1)}px;height:${c.h.toFixed(1)}px;${ct?`background:${m.bg||(m.type==='video'?'#000':'#fff')}`:''}`;
     const op=`style="object-position:${m.focus[0]}% ${m.focus[1]}%"`;
     const ops=`<div class="ops"><button data-op="fit">${ct?'꽉 채우기':'전체 보기'}</button><button data-op="rm">빼기</button></div>`;
     return m.type==='video'
-      ?`<figure class="m ${ct?'ct':''}" draggable="true" data-m="${m.id}" style="${st}"><video src="${m.url}" poster="${m.poster||''}" playsinline preload="metadata" muted ${op}></video><img class="poster" alt="" src="${m.poster||''}" ${op}><button class="pl" aria-label="재생"><svg viewBox="0 0 24 24"><path d="M4 2l18 10L4 22z"/></svg></button>${ops}</figure>`
-      :`<figure class="m ${ct?'ct':''}" draggable="true" data-m="${m.id}" style="${st}"><img src="${m.url}" alt="${esc(m.name)}" draggable="false" ${op}>${ops}</figure>`}).join('')+'</div>';
+      ?`<figure class="m ${ct?'ct':''}" data-m="${m.id}" style="${st}"><video src="${m.url}" poster="${m.poster||''}" playsinline preload="metadata" muted ${op}></video><img class="poster" alt="" src="${m.poster||''}" ${op}><button class="pl" aria-label="재생"><svg viewBox="0 0 24 24"><path d="M4 2l18 10L4 22z"/></svg></button>${ops}${RZ}</figure>`
+      :`<figure class="m ${ct?'ct':''}" data-m="${m.id}" style="${st}"><img src="${m.url}" alt="${esc(m.name)}" draggable="false" ${op}>${ops}${RZ}</figure>`;
+}
+/* 자유 배치: 사진을 피해 글이 들어갈 가장 넓은 빈자리를 찾는다 */
+const MARG=()=>S.set.theme==='stage'?[96,104,1504,844]:[56,104,1544,844];
+function freeSpot(rs){
+  const[X0,Y0,X1,Y1]=MARG(),G=40,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const ob=rs.map(r=>({l:r.x-G,t:r.y-G,r:r.x+r.w+G,b:r.y+r.h+G})).filter(o=>o.r>X0&&o.l<X1&&o.b>Y0&&o.t<Y1);
+  const xs=[...new Set([X0,X1,...ob.flatMap(o=>[o.l,o.r])].map(v=>cl(Math.round(v),X0,X1)))].sort((a,b)=>a-b);
+  const ys=[...new Set([Y0,Y1,...ob.flatMap(o=>[o.t,o.b])].map(v=>cl(Math.round(v),Y0,Y1)))].sort((a,b)=>a-b);
+  let best=null;
+  for(let a=0;a<xs.length;a++)for(let b=a+1;b<xs.length;b++)for(let c=0;c<ys.length;c++)for(let d=c+1;d<ys.length;d++){
+    const l=xs[a],r=xs[b],t=ys[c],bt=ys[d],w=r-l,h=bt-t;if(w<300||h<170)continue;
+    if(ob.some(o=>o.l<r-1&&o.r>l+1&&o.t<bt-1&&o.b>t+1))continue;
+    const sc=Math.min(w,1100)*Math.min(h,740)*(w<440?.55:1)*(h<280?.55:1);
+    if(!best||sc>best.sc)best={x:l,y:t,w,h,sc}}
+  if(best&&best.w*best.h>=400*250)return best;
+  // 빈자리가 없으면 사진이 가장 적게 덮는 쪽에 반투명 판을 깔고 글을 얹는다
+  const W=X1-X0,H=Y1-Y0,half=[{x:X0,y:Y0,w:W/2,h:H},{x:X0+W/2,y:Y0,w:W/2,h:H},{x:X0,y:Y0,w:W,h:H/2},{x:X0,y:Y0+H/2,w:W,h:H/2}];
+  const cover=q=>rs.reduce((s,r)=>s+Math.max(0,Math.min(q.x+q.w,r.x+r.w)-Math.max(q.x,r.x))*Math.max(0,Math.min(q.y+q.h,r.y+r.h)-Math.max(q.y,r.y)),0);
+  return{...half.sort((p,q)=>cover(p)-cover(q))[0],over:1};
+}
+function freeRects(F,fr){
+  const miss=F.media.filter(m=>!fr[m.id]),[,,X1]=MARG();
+  const extra=miss.length?mosaic(miss,520,700).cells.map(c=>({...c,x:c.x+X1-520,y:c.y+110})):[];
+  return F.media.map(m=>fr[m.id]?{...fr[m.id],m}:extra.find(c=>c.m===m));
 }
 const unitSplit=v=>{const m=v.text.match(/^(.*\d)(\D+)$/);return m?T({...v,e:v.s+m[1].length,text:m[1]})+`<small>${T({...v,s:v.s+m[1].length,text:m[2]})}</small>`:T(v)};
 const statHTML=i=>`<div class="st"><div class="v">${unitSplit(i.val)}</div><div class="kx">${T(i.key)}</div>${i.note?`<div class="nt">${T(i.note)}</div>`:''}${(i.sub||[]).map(t=>`<div class="nt">${T(t)}</div>`).join('')}</div>`;
@@ -845,6 +885,15 @@ const LAY={
     +`<div class="abs" style="left:56px;top:${s.lead?262:232}px;width:1488px" ><div class="hr"></div></div>`
     +fitBox(bodyHTML(s.groups,{...o,ruled:1,cols:F.heads>2?0:undefined}),{x:56,y:s.lead?290:262,w:790,h:s.lead?554:582,max:1.25})
     +mediaHTML(F.media,640,s.lead?554:582,{x:904,y:s.lead?290:262,solo:F.media.length===1})},
+  Z(s,F,o){ // 자유 배치: 사진은 놓은 자리에, 글은 남은 빈자리에 맞춰 흐른다
+    const rs=freeRects(F,o.free||{}),sp=freeSpot(rs),{x,y,w,h}=sp;
+    const ttl=titleHTML(s,{max:w<560?56:w<860?68:84})+lead(s),bd=bodyHTML(s.groups,{...o,ruled:1,wide:w>=1100?1:0,narrow:w<640?1:0});
+    let txt;
+    if(!sp.over&&w>=900&&w>=2.2*h&&ttl&&bd){const tw=Math.round(w*.4);
+      txt=fitBox(ttl,{x,y,w:tw-24,h,pos:'start',max:1,cls:'tf soft'})+fitBox(bd,{x:x+tw+24,y,w:w-tw-24,h,pos:'start',max:1.25})}
+    else txt=fitBox(ttl+(ttl&&bd?'<div class="hr"></div>':'')+bd,{x,y,w,h,pos:h>520?'mid':'start',max:1.2,cls:'tf body'});
+    return`<div class="mz free" style="left:0;top:0;width:1600px;height:900px">${rs.map(figHTML).join('')}</div>`
+      +(sp.over?`<div class="fpan" style="left:${x-28}px;top:${y-24}px;width:${w+56}px;height:${h+48}px"></div>`:'')+txt},
   cover(s,F){const n=wlen(s.title.text),m=F.media,w=m.length?760:1360,z=m.length?(n<=12?112:n<=22?92:72):(n<=12?150:n<=20?128:n<=32?100:80);
     return`<div class="cv">${m.length?mediaHTML(m,720,900,{x:880,y:0,gap:4}):''}
     <div class="abs meta" style="left:56px;top:40px;width:${m.length?790:1488}px;${m.length?'':'justify-content:space-between'}">${coverMeta(s)}</div>
@@ -907,7 +956,7 @@ function makeNode(s,fr,theme,ov,ctx){
   const el=document.createElement('div');
   el.className=`slide ${theme} f-${fr} th-${S.set.theme||'cobalt'}`;
   const head=s.kind==='cover'?'':`<div class="hd"><span>${esc(ctx.title)}</span><span>${s.sec?String(s.sec.n).padStart(2,'0')+' / '+esc(s.sec.title.text):''}</span><span class="pg"></span></div>`;
-  el.innerHTML=(TH().lay[fr]||LAY[fr])(c,F,{viz:F.viz},ctx)+(fr==='end'?'':head);
+  el.innerHTML=(TH().lay[fr]||LAY[fr])(c,F,{viz:F.viz,free:F.free},ctx)+(fr==='end'?'':head);
   return el;
 }
 function fit(el){
@@ -1029,6 +1078,7 @@ function paint(){
       else h+=`<span>${FRAME[f.frame]}</span>`;
       if(kp)h+=`<select data-b="viz" aria-label="숫자 표현">${opt(['','숫자 자동'],ov?.viz)}${Object.entries(VIZ).map(e=>opt(e,ov?.viz)).join('')}</select>`;
       if(f.frame!=='F')h+=`<select data-b="theme" aria-label="배경">${opt(['','배경 자동'],ov?.theme)}${Object.entries(THEME).map(e=>opt(e,ov?.theme)).join('')}</select>`;
+      if(ov?.free)h+=`<button data-b="unfree" title="옮긴 사진 위치를 지우고 자동 배치로 되돌리기">자동 배치로</button>`;
       h+=`<span class="sp"></span>`;
       if(!['section','end'].includes(f.s.kind))h+=`<button data-b="add" title="사진·영상 넣기">+ 사진</button>`;
       if(f.s.kind!=='cover')h+=`<button data-b="up" aria-label="앞으로" title="앞으로">↑</button><button data-b="down" aria-label="뒤로" title="뒤로">↓</button><button data-b="del">삭제</button>`;
@@ -1456,8 +1506,10 @@ function goSrc(f){const L=linesOf(),s=f.s;const a=L.slice(0,s.start).join('\n').
 const B=$('#board');
 B.addEventListener('change',e=>{const k=e.target.dataset.b,c=e.target.closest('.card');if(!k)return;const i=c._f.src;change(()=>setOv(i,{[k]:e.target.value||null}))});
 B.addEventListener('click',e=>{
+  if(fdMoved){fdMoved=false;return}
   const c=e.target.closest('.card');if(!c)return;const f=c._f,i=f.src,b=e.target.closest('[data-b]')?.dataset.b;
   if(b==='go')return f.src>=0?goSrc(f):0;
+  if(b==='unfree')return change(()=>{setOv(i,{free:null,frame:null});toast('사진을 자동 배치로 되돌렸어요')});
   if(b==='shuf')return change(()=>{const l=f.cands,n=l[(l.indexOf(f.frame)+1)%l.length];setOv(i,{frame:n})});
   if(b==='add'){addAt=i;$('#file').click();return}
   if(b==='del')return change(()=>{const L=linesOf();L.splice(f.s.start,f.s.end-f.s.start);S.text=L.join('\n');toast('지웠어요. 되돌리기로 복구할 수 있습니다')});
@@ -1488,8 +1540,65 @@ const clearT=()=>{document.querySelectorAll('.target').forEach(x=>x.classList.re
 document.addEventListener('dragover',e=>{const isF=e.dataTransfer.types.includes('Files');if(!isF&&!dragM)return;if(dragM&&e.target===ta)return;e.preventDefault();clearT();const c=e.target.closest?.('.card');if(c&&c._f.src>=0&&!['section','end'].includes(c._f.s.kind))c.classList.add('target');else if(isF)$('#panel').classList.add('drag')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)clearT()});
 document.addEventListener('drop',e=>{const c=e.target.closest?.('.card'),src=c&&c.classList.contains('target')?c._f.src:null,fs=[...e.dataTransfer.files];
-  if(dragM&&!fs.length){if(e.target===ta)return;e.preventDefault();clearT();const m=dragM;dragM=null;if(src!=null&&!deck.slides[src].media.includes(m.name))change(()=>{const s=deck.slides[src];const ln=linesOf().findIndex((l,k)=>{const t=lexLine(l,0);return t.t==='media'&&t.name===m.name});insertAt(src,[m]);if(ln>=0){const L=linesOf();L.splice(ln<s.start||ln<s.end?ln:ln+1,1);S.text=L.join('\n')}});return}
+  if(dragM&&!fs.length){if(e.target===ta)return;e.preventDefault();clearT();const m=dragM;dragM=null;moveMedia(m,src);return}
   if(fs.length){e.preventDefault();clearT();handleFiles(fs,src)}});
+function moveMedia(m,src){ // 사진을 다른 슬라이드로 옮기기
+  if(src==null||src<0||deck.slides[src].media.includes(m.name))return;
+  change(()=>{const s=deck.slides[src];const ln=linesOf().findIndex((l,k)=>{const t=lexLine(l,0);return t.t==='media'&&t.name===m.name});insertAt(src,[m]);if(ln>=0){const L=linesOf();L.splice(ln<s.start||ln<s.end?ln:ln+1,1);S.text=L.join('\n')}});
+}
+
+/* 슬라이드 안에서 사진 끌어 옮기기 · 크기 조절 */
+let fd=null,fdMoved=false;
+B.addEventListener('pointerdown',e=>{
+  fdMoved=false;
+  const fig=e.target.closest('.frame .m');if(!fig||e.button||e.target.closest('.ops,.pl'))return;
+  const c=fig.closest('.card'),f=c._f,sl=f.node,sr=sl.getBoundingClientRect(),k=sr.width/1600;
+  const rects={};sl.querySelectorAll('.m[data-m]').forEach(g=>{const r=g.getBoundingClientRect();rects[g.dataset.m]={x:(r.left-sr.left)/k,y:(r.top-sr.top)/k,w:r.width/k,h:r.height/k}});
+  const pr=fig.parentElement.getBoundingClientRect();
+  fd={fig,c,f,sl,k,id:fig.dataset.m,rz:e.target.dataset.rz||null,x0:e.clientX,y0:e.clientY,r0:rects[fig.dataset.m],r:rects[fig.dataset.m],rects,
+    can:f.src>=0&&f.s.kind==='body'&&f.p===0,px:(pr.left-sr.left)/k,py:(pr.top-sr.top)/k,css:fig.style.cssText,moved:false};
+  fig.setPointerCapture(e.pointerId);e.preventDefault();
+});
+B.addEventListener('pointermove',e=>{
+  if(!fd)return;const d=fd;
+  if(!d.moved){if(Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<5)return;d.moved=true;d.fig.classList.add('drag');d.fig.parentElement.style.overflow='visible'}
+  const dx=(e.clientX-d.x0)/d.k,dy=(e.clientY-d.y0)/d.k,r0=d.r0,MIN=90,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const[X0,Y0,X1,Y1]=MARG(),others=Object.entries(d.rects).filter(([id])=>id!==d.id).map(([,r])=>r);
+  const LX=[0,X0,800,X1,1600,...others.flatMap(r=>[r.x,r.x+r.w])],LY=[0,Y0,450,Y1,900,...others.flatMap(r=>[r.y,r.y+r.h])];
+  const near=(vs,ls)=>{let b=0,bd=8/d.k;for(const v of vs)for(const l of ls){const q=l-v;if(Math.abs(q)<bd){bd=Math.abs(q);b=q}}return b};
+  let r;
+  if(!d.rz){r={...r0,x:r0.x+dx,y:r0.y+dy};
+    if(!e.altKey){r.x+=near([r.x,r.x+r.w/2,r.x+r.w],LX);r.y+=near([r.y,r.y+r.h/2,r.y+r.h],LY)}
+    r.x=cl(r.x,0,1600-r.w);r.y=cl(r.y,0,900-r.h)}
+  else{const z=d.rz;let L=r0.x,T=r0.y,R=r0.x+r0.w,Bt=r0.y+r0.h;
+    if(z.includes('w'))L=cl(L+dx,0,R-MIN);if(z.includes('e'))R=cl(R+dx,L+MIN,1600);
+    if(z.includes('n'))T=cl(T+dy,0,Bt-MIN);if(z.includes('s'))Bt=cl(Bt+dy,T+MIN,900);
+    if(z.length===2&&!e.shiftKey){ // 모서리는 비율 유지 (Shift를 누르면 자유롭게)
+      const s=Math.max((R-L)/r0.w,(Bt-T)/r0.h),w=r0.w*s,h=r0.h*s;
+      if(z.includes('w'))L=R-w;else R=L+w;if(z.includes('n'))T=Bt-h;else Bt=T+h;
+      if(L<0||T<0||R>1600||Bt>900){const f=Math.min(1,(z.includes('w')?r0.x+r0.w:1600-r0.x)/w,(z.includes('n')?r0.y+r0.h:900-r0.y)/h);
+        const w2=w*f,h2=h*f;if(z.includes('w'))L=R-w2;else R=L+w2;if(z.includes('n'))T=Bt-h2;else Bt=T+h2}}
+    else if(!e.altKey){if(z.includes('w'))L+=near([L],LX);if(z.includes('e'))R+=near([R],LX);if(z.includes('n'))T+=near([T],LY);if(z.includes('s'))Bt+=near([Bt],LY)}
+    r={x:L,y:T,w:R-L,h:Bt-T}}
+  d.r=r;Object.assign(d.fig.style,{left:r.x-d.px+'px',top:r.y-d.py+'px',width:r.w+'px',height:r.h+'px'});
+  if(d.can){ // 글이 들어갈 자리를 미리 보여준다
+    const sp=freeSpot([...others,r]);let z=d.sl.querySelector('.zone');if(!z){z=document.createElement('div');z.className='zone';z.textContent='글 자리';d.sl.append(z)}
+    Object.assign(z.style,{left:sp.x+'px',top:sp.y+'px',width:sp.w+'px',height:sp.h+'px'})}
+});
+function endFree(e,cancel){
+  if(!fd)return;const d=fd;fd=null;
+  d.sl.querySelector('.zone')?.remove();d.fig.classList.remove('drag');d.fig.parentElement.style.overflow='';d.fig.style.cssText=d.css;
+  if(!d.moved||cancel)return;fdMoved=true;setTimeout(()=>fdMoved=false,300);
+  const over=document.elementFromPoint(e.clientX,e.clientY)?.closest('.card');
+  if(over&&over!==d.c){const m=S.media.find(x=>x.id===d.id);if(over._f.src>=0&&!['section','end'].includes(over._f.s.kind))moveMedia(m,over._f.src);return}
+  if(!d.can){toast('표지·이어지는 장에서는 사진 위치가 정해져 있어요. 내용 슬라이드에서 옮겨 보세요');return}
+  const R=o=>({x:Math.round(o.x),y:Math.round(o.y),w:Math.round(o.w),h:Math.round(o.h)}),free={};
+  for(const id in d.rects)free[id]=R(id===d.id?d.r:d.rects[id]);
+  change(()=>setOv(d.f.src,{frame:'Z',free}));
+}
+B.addEventListener('pointerup',e=>endFree(e));
+B.addEventListener('pointercancel',e=>endFree(e,true));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&fd)endFree(e,true)});
 $('#thumbs').onclick=e=>{if(e.target.tagName!=='BUTTON')return;const id=e.target.closest('.th').dataset.m,m=S.media.find(x=>x.id===id);change(()=>{rmToken(m);S.media=S.media.filter(x=>x!==m)});undoS.pop();paint()};
 
 /* ═════════ 8. 발표 ═════════ */
