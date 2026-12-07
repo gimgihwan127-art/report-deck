@@ -83,6 +83,13 @@ details.set>summary{padding:13px 0;cursor:pointer;font-weight:600;color:var(--br
 .bar button{background:none;border:0;color:inherit;padding:4px 7px;white-space:nowrap}
 .bar button:hover,.bar select:hover{color:#fff;background:#ffffff1c}
 .bar .sp{flex:1}
+.bar .ptag{background:#fff;color:#222;font-weight:600;padding:2px 8px;margin-right:6px;white-space:nowrap}
+.card.other .bar{opacity:.55}
+.ptabs{display:flex;flex-wrap:wrap;gap:6px;padding:14px 20px 0}
+.ptabs .pt{display:flex;border:1px solid var(--brand);max-width:100%}
+.ptabs .pt.on{background:var(--brand)}.ptabs .pt.on button{color:#fff}
+.ptabs button{background:none;border:0;color:var(--brand);padding:4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.ptabs [data-px],.ptabs [data-pu]{padding:4px 7px}
 .bar .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px;box-shadow:0 0 0 1px #fff8}
 .bar :focus-visible{outline-color:#fff}
 .frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#777}
@@ -359,7 +366,7 @@ table.t .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap
     <button id="bUndo" disabled title="Ctrl+Z">되돌리기</button>
     <button id="bNew">새 보고서</button>
     <button id="bOpen">불러오기</button>
-    <button id="bMerge" title="여러 파워포인트·리포트덱 파일을 이 양식 하나로 합치기">PPT 합치기</button>
+    <button id="bMerge" title="따로 만든 보고서(리포트덱 .html, 파워포인트)를 지금 보고서 뒤에 잇기">보고서 잇기</button>
     <button id="bSave">파일로 저장</button>
     <button id="bPpt" title="파워포인트 파일로 저장 (글자 수정 가능)">PPT</button>
     <button id="bPdf">PDF</button>
@@ -368,6 +375,7 @@ table.t .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap
 
   <section class="panel" id="panel" aria-label="보고 내용">
     <div class="notice" id="notice" hidden><span>예시 보고서가 열려 있어요.</span><button id="bClear">비우고 시작</button></div>
+    <div class="ptabs" id="ptabs" role="group" aria-label="이어 붙인 보고서" hidden></div>
     <div class="info">
       <label>부서<input type="text" id="sCo" data-set="co" autocomplete="off"></label>
       <label>보고자<input type="text" id="sRep" data-set="rep" autocomplete="off"></label>
@@ -440,16 +448,15 @@ table.t .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap
 </table>
 <p>슬라이드의 글자는 눌러서 바로 고칠 수 있고, 사진은 눌러서 중심을 맞추거나 다른 슬라이드로 끌어 옮길 수 있습니다. 내용이 넘치면 글자 크기 조정, 레이아웃 변경, 슬라이드 나누기 순서로 알아서 맞춥니다.</p>
 <div class="row"><button class="p" data-close>닫기</button></div></div></dialog>
-<dialog id="dMerge"><div class="in"><h2>PPT 합치기</h2>
-<p style="margin:0 0 14px">파워포인트 파일이나 리포트덱에서 저장한 .html 파일을 여러 개 골라 순서를 정하면, 이 양식으로 한 보고서를 만듭니다. 리포트덱 파일은 사진 자리와 레이아웃 설정까지 그대로 가져옵니다.</p>
+<dialog id="dMerge"><div class="in"><h2>보고서 이어 붙이기</h2>
+<p style="margin:0 0 14px">따로 만든 보고서를 골라 순서를 정하면, 지금 보고서 뒤에 차례로 이어집니다. 리포트덱에서 저장한 .html 파일은 표지·색·테마·로고·레이아웃·사진 자리까지 그 보고서 양식 그대로 나옵니다. 파워포인트 파일은 내용을 뽑아 처음 보고서 양식으로 그립니다.</p>
 <ol id="mList" class="mlist"></ol>
 <button class="drop" id="mAdd" style="margin:10px 0 16px">파일 고르기 (파워포인트 .pptx · 리포트덱 .html, 여러 개 가능)</button>
 <div class="mopt">
 <label><input type="radio" name="mWhere" value="add" checked> 지금 보고서 뒤에 이어 붙이기</label>
-<label><input type="radio" name="mWhere" value="new"> 새 보고서로 합치기</label>
-<label><input type="checkbox" id="mSec" checked> 파일마다 구분 페이지 넣기 (각 파일의 첫 장 제목 사용)</label>
+<label><input type="radio" name="mWhere" value="new"> 지금 보고서 없이, 고른 파일들만 차례로 잇기</label>
 </div>
-<div class="row"><button data-close>취소</button><button class="p" id="mGo" disabled>합치기</button></div></div></dialog>
+<div class="row"><button data-close>취소</button><button class="p" id="mGo" disabled>이어 붙이기</button></div></div></dialog>
 <input type="file" id="fmerge" multiple hidden accept=".pptx,.html,.htm">
 <dialog id="dAsk"><div class="in"><h2 id="askT"></h2><p id="askP"></p><div class="row"><button data-close>취소</button><button class="p" id="askY"></button></div></div></dialog>
 
@@ -473,7 +480,8 @@ const THEME=new Proxy({},{get:(_,k)=>TH().bg[k],ownKeys:()=>Object.keys(TH().bg)
 const VIZ={stat:'큰 숫자',bars:'막대',donut:'도넛',circ:'원형'};
 
 const today=()=>{const d=new Date();return`${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}`};
-const S={id:uid(),text:'',ov:[],set:{co:'콘텐츠팀',rep:'김기환',date:'',color:COLORS[0],agenda:true,logo:null,theme:'cobalt'},media:[],sample:false};
+const DEFSET=()=>({co:'콘텐츠팀',rep:'김기환',date:'',color:COLORS[0],agenda:true,logo:null,theme:'cobalt'});
+const S={id:uid(),text:'',ov:[],set:DEFSET(),media:[],sample:false,parts:null};
 let deck=null, flat=[], cache=new Map(), undoS=[];
 
 /* ═════════ 1. 원고 읽기 ═════════ */
@@ -983,7 +991,7 @@ function makeNode(s,fr,theme,ov,ctx){
   const F={...facts({...c,media:s.media},ov)};
   const el=document.createElement('div');
   el.className=`slide ${theme} f-${fr} th-${S.set.theme||'cobalt'}`;
-  if(ov?.color)el.style.setProperty('--brand',ov.color); // 다른 보고서에서 들여온 장은 그 보고서의 대표 색을 따로 쓴다
+  el.style.setProperty('--brand',ov?.color||S.set.color); // 보고서마다(또는 장마다) 대표 색이 다를 수 있다
   const head=s.kind==='cover'?'':`<div class="hd"><span>${esc(ctx.title)}</span><span>${s.sec?String(s.sec.n).padStart(2,'0')+' / '+esc(s.sec.title.text):''}</span><span class="pg"></span></div>`;
   el.innerHTML=(TH().lay[fr]||LAY[fr])(c,F,{viz:F.viz,free:F.free},ctx)+(fr==='end'?'':head);
   return el;
@@ -1066,40 +1074,55 @@ function migrate(old,nu){
   return nu.slides.map((_,i)=>ovs[i]||null);
 }
 function relJSON(s){const b=s.start;return JSON.stringify(s,(k,v)=>k==='ln'?v-b:(k==='start'||k==='end'||k==='i'||k==='gap')?undefined:v)}
+/* 보고서 묶음: 따로 만든 보고서를 뒤에 이어 붙이면 각자 원고·설정(색, 테마, 로고, 부서…)을 그대로 지닌 채 차례로 이어진다.
+   S.parts[0]이 처음 보고서. 지금 왼쪽에서 고치는 보고서(act)의 내용은 S.text / S.ov / S.set에 꺼내 두고 쓴다. */
+let act=0,decks=[];
+function sync(){if(!S.parts?.length)S.parts=[{}];const p=S.parts[act]||(S.parts[act]={});p.text=S.text;p.ov=S.ov;p.set=S.set;decks[act]=deck}
+function load(k){act=k;const p=S.parts[k];S.text=p.text||'';S.ov=p.ov||(p.ov=[]);S.set=p.set;deck=decks[k]||null}
+function usePart(k){if(k===act||!S.parts?.[k])return;sync();load(k);paint()}
+const PS=()=>S.parts?.length>1;
 function render(){
-  const nu=parse(S.text);S.ov=migrate(deck,nu);deck=nu;
+  sync();const keep=act,all=[],next=new Map(),seen=new Map();
+  for(let k=0;k<S.parts.length;k++){load(k);renderPart(k,all,next,seen);sync()}
+  load(keep);
   document.documentElement.style.setProperty('--brand',S.set.color);
+  next.ver=cache.ver;cache=next;flat=all;
+  paint();
+}
+function renderPart(K,flat,next,seen){
+  const nu=parse(S.text);S.ov=migrate(deck,nu);deck=nu;
   const list=deck.slides.map((s,i)=>({s,i}));
   if(S.set.agenda&&list.length>5){
     const secs=deck.slides.filter(s=>s.kind==='section'&&s.sec),bods=deck.slides.filter(s=>s.kind==='body'&&s.title);
     const t=(secs.length>2?secs:bods).map(s=>s.title.text);
     if(t.length>3&&t.length<=24)list.splice(deck.slides[0].kind==='cover'?1:0,0,{s:{kind:'agenda',list:t,groups:[],media:[],start:0,end:0},i:-1});
   }
-  const seen=new Map(),next=new Map();flat=[];
   let ctx={title:deck.title,p1:null,p2:null,t1:null,t2:null};
   for(const{s,i}of list){
     if(s.kind==='section')ctx.secTitles=deck.slides.filter(x=>x.kind==='body'&&x.sec===s.sec&&s.sec&&x.title).map(x=>x.title.text);else ctx.secTitles=null;
     const ov=i>=0?S.ov[i]:null;
-    let sig=[relJSON(s),JSON.stringify(ov),ctx.title,ctx.p1,ctx.p2,ctx.t1,ctx.t2,ctx.secTitles,(S.set.logo||'').length,S.set.co,S.set.theme,s.kind==='cover'?[S.set.rep,S.set.date||today()]:0,(s.media||[]).map(n=>{const m=M(n);return m?[m.id,m.fit,m.focus]:n}),cache.ver].map(x=>typeof x==='string'?x:JSON.stringify(x)).join('¦');
+    let sig=[relJSON(s),JSON.stringify(ov),ctx.title,ctx.p1,ctx.p2,ctx.t1,ctx.t2,ctx.secTitles,(S.set.logo||'').length,S.set.co,S.set.theme,S.set.color,K,s.kind==='cover'?[S.set.rep,S.set.date||today()]:0,(s.media||[]).map(n=>{const m=M(n);return m?[m.id,m.fit,m.focus]:n}),cache.ver].map(x=>typeof x==='string'?x:JSON.stringify(x)).join('¦');
     const c=(seen.get(sig)||0);seen.set(sig,c+1);sig+='#'+c;
     const res=cache.get(sig)||laySlide(s,ov,ctx);next.set(sig,res);
-    res.forEach((r,p)=>{flat.push({...r,src:i,p,n:res.length,s});ctx={...ctx,p2:ctx.p1,p1:r.frame,t2:ctx.t1,t1:r.theme==='photo'?'photo':r.theme}});
+    res.forEach((r,p)=>{flat.push({...r,src:i,p,n:res.length,s,part:K});ctx={...ctx,p2:ctx.p1,p1:r.frame,t2:ctx.t1,t1:r.theme==='photo'?'photo':r.theme}});
   }
-  next.ver=cache.ver;cache=next;
-  paint();
 }
 function paint(){
   const B=$('#board');
   B.querySelector('.empty')?.remove();
+  let p0=0; // 이어 붙인 보고서는 슬라이드 안 쪽 번호를 1부터 다시 센다
   flat.forEach((f,i)=>{
+    if(i&&flat[i-1].part!==f.part)p0=i;
     let c=B.children[i];
     if(!c){c=document.createElement('article');c.className='card';c.innerHTML='<div class="bar"></div><div class="frame"></div>';B.append(c)}
     c._f=f;c._i=i;
     if(f.node.parentNode!==c.children[1])c.children[1].replaceChildren(f.node);
-    const pg=f.node.querySelector('.hd .pg');if(pg)pg.textContent=i+1;
-    const ov=f.src>=0?S.ov[f.src]:null,kp=f.s.kind==='body'&&facts(f.s,ov).kpi;
+    const pg=f.node.querySelector('.hd .pg');if(pg)pg.textContent=i-p0+1;
+    const pv=f.part===act?S.ov:(S.parts?.[f.part]?.ov||[]),ov=f.src>=0?pv[f.src]:null,kp=f.s.kind==='body'&&facts(f.s,ov).kpi;
     const opt=(o,v)=>`<option value="${o[0]}"${o[0]===(v||'')?' selected':''}>${o[1]}</option>`;
+    c.classList.toggle('other',PS()&&f.part!==act);
     let h=`<button class="no" data-b="go" title="원고에서 보기">${String(i+1).padStart(2,'0')}</button>`;
+    if(PS()&&(i===0||flat[i-1].part!==f.part))h+=`<span class="ptag" title="${esc(decks[f.part]?.title||'')}">보고서 ${f.part+1}</span>`;
     if(f.src<0)h+=`<span>목차 (자동)</span>`;
     else if(f.p>0)h+=`<span>${f.p+1}/${f.n} 이어짐</span>`;
     else{
@@ -1122,7 +1145,9 @@ function paint(){
   $('#bUndo').disabled=!undoS.length;
   ['#bShow','#bPdf','#bSave','#bPpt'].forEach(q=>$(q).disabled=!flat.length);
   if(document.activeElement!==$('#src')||$('#src').value!==S.text){const t=$('#src');if(t.value!==S.text){const st=t.scrollTop;t.value=S.text;t.scrollTop=st}}
-  const used=new Set(deck.slides.flatMap(s=>s.media));
+  const used=new Set(decks.flatMap(d=>d?d.slides.flatMap(s=>s.media):[]));
+  const pt=$('#ptabs');pt.hidden=!PS();
+  if(PS()){const h=S.parts.map((p,k)=>`<span class="pt${k===act?' on':''}"><button data-pk="${k}" aria-pressed="${k===act}" title="이 보고서의 원고와 설정을 고칩니다">${k+1}. ${esc(decks[k]?.title||'보고서')}</button>${k>1?`<button data-pu="${k}" title="앞 보고서와 순서 바꾸기" aria-label="앞으로">←</button>`:''}${k?`<button data-px="${k}" title="이 보고서 빼기" aria-label="빼기">×</button>`:''}</span>`).join('');if(pt._h!==h){pt.innerHTML=h;pt._h=h}}
   const th=S.media.map(m=>`<div class="th ${used.has(m.name)?'':'off'}" draggable="true" data-m="${m.id}" title="${esc(m.name)}${used.has(m.name)?'':' (아직 슬라이드에 없음)'}"><img alt="${esc(m.name)}" src="${m.type==='video'?m.poster||'':m.url}" draggable="false">${m.type==='video'?'<b>영상</b>':''}<button aria-label="${esc(m.name)} 삭제">×</button></div>`).join('');
   if($('#thumbs')._h!==th){$('#thumbs').innerHTML=th;$('#thumbs')._h=th}
   document.querySelectorAll('.info input').forEach(i=>{const v=S.set[i.dataset.set]||'';if(document.activeElement!==i&&i.value!==v)i.value=v});$('#sDate').placeholder=today()+' (자동)';$('#sAg').checked=S.set.agenda;
@@ -1136,9 +1161,9 @@ function size(){
   document.querySelectorAll('.frame').forEach(f=>f.style.setProperty('--s',f.clientWidth/1600));
 }
 let rT;const later=(ms=140)=>{clearTimeout(rT);rT=setTimeout(()=>{render();persist()},ms)};
-function snap(){undoS.push(JSON.stringify({text:S.text,ov:S.ov,fit:S.media.map(m=>[m.id,m.fit,m.focus]),theme:S.set.theme}));if(undoS.length>60)undoS.shift()}
+function snap(){undoS.push(JSON.stringify({act,text:S.text,ov:S.ov,fit:S.media.map(m=>[m.id,m.fit,m.focus]),theme:S.set.theme}));if(undoS.length>60)undoS.shift()}
 function change(fn){snap();S.sample=S.sample&&false||S.sample;fn();render();persist()}
-function undo(){const u=undoS.pop();if(!u)return;const o=JSON.parse(u);S.text=o.text;deck=parse(S.text);S.ov=o.ov;if(o.theme)S.set.theme=o.theme;o.fit.forEach(([id,f,p])=>{const m=S.media.find(x=>x.id===id);if(m){m.fit=f;m.focus=p}});render();persist();toast('되돌렸어요')}
+function undo(){const u=undoS.pop();if(!u)return;const o=JSON.parse(u);if(o.act!=null&&S.parts?.[o.act])usePart(o.act);S.text=o.text;deck=parse(S.text);S.ov=o.ov;if(o.theme)S.set.theme=o.theme;o.fit.forEach(([id,f,p])=>{const m=S.media.find(x=>x.id===id);if(m){m.fit=f;m.focus=p}});render();persist();toast('되돌렸어요')}
 const linesOf=()=>S.text.split('\n');
 function setOv(i,o){S.ov[i]={...(S.ov[i]||{}),...o};for(const k in S.ov[i])if(!S.ov[i][k])delete S.ov[i][k]}
 
@@ -1202,9 +1227,10 @@ function autoPlace(ms){ // 파일 이름 → 슬라이드 제목/내용 매칭, 
 }
 async function handleFiles(files,at=null,caret=null){
   files=[...files].sort((a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}));
-  if(files.some(f=>/\.html?$/i.test(f.name))){ // 리포트덱 파일: 빈 화면이면 그대로 열고, 보고서가 있으면 합치기 창으로
-    if(files.length===1&&(S.sample||!S.text.trim()))return openDeck(files[0]);
-    return openMerge(files.filter(f=>/\.(html?|pptx)$/i.test(f.name)));
+  { // 보고서 파일(리포트덱 .html, 파워포인트): 빈 화면에 하나면 그대로 열고, 아니면 ‘보고서 잇기’ 창으로
+    const dk=files.filter(f=>/\.(html?|pptx)$/i.test(f.name)),blank=S.sample||!S.text.trim();
+    if(dk.length===1&&files.length===1&&blank&&/\.html?$/i.test(dk[0].name))return openDeck(dk[0]);
+    if(dk.length&&!(blank&&dk.length===1)){openMerge(dk);files=files.filter(f=>!dk.includes(f));if(!files.length)return}
   }
   const ms=[],bad=[],decks=[];let textIn='';snap();
   if(files.length>1||files.some(f=>f.size>2e7))toast('파일을 읽고 있어요…');
@@ -1396,25 +1422,29 @@ const DB=new Promise(r=>{try{const q=indexedDB.open('reportdeck',1);q.onupgraden
 async function kv(mode,fn){const d=await DB;if(!d)return null;return new Promise(r=>{try{const t=d.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>r(q?.result);t.onerror=t.onabort=()=>r(null)}catch(_){r(null)}})}
 let EMBED=false,pT,stored=new Set();
 function persist(){if(EMBED)return;clearTimeout(pT);pT=setTimeout(async()=>{
-  const meta={id:S.id,text:S.text,ov:S.ov,set:S.set,sample:S.sample,media:S.media.map(({blob,url,...m})=>m)};
+  sync();const meta={id:S.id,text:S.text,ov:S.ov,set:S.set,sample:S.sample,act,parts:S.parts.map(p=>({text:p.text,ov:p.ov,set:p.set})),media:S.media.map(({blob,url,...m})=>m)};
   await kv('readwrite',s=>{S.media.forEach(m=>{if(!stored.has(m.id)){s.put(m.blob,'m:'+m.id);stored.add(m.id)}});return s.put(meta,'draft')});
 },700)}
 async function restore(){
   const d=await kv('readonly',s=>s.get('draft'));if(!d)return false;
   for(const m of d.media){const b=await kv('readonly',s=>s.get('m:'+m.id));if(b){m.blob=b;m.url=URL.createObjectURL(b);stored.add(m.id)}}
-  Object.assign(S,d,{media:d.media.filter(m=>m.blob)});const old=d.set.rep===undefined;S.set={co:'콘텐츠팀',rep:'김기환',date:'',color:COLORS[0],agenda:true,logo:null,theme:'cobalt',...d.set};if(old)S.set.co='콘텐츠팀';return!(S.sample&&old);
+  const{act:a,parts,...rest}=d;
+  Object.assign(S,rest,{media:d.media.filter(m=>m.blob)});const old=d.set.rep===undefined;S.set={...DEFSET(),...d.set};if(old)S.set.co='콘텐츠팀';
+  if(parts?.length>1){S.parts=parts.map(p=>({...p,set:{...DEFSET(),...p.set}}));act=Math.min(a||0,parts.length-1);S.parts[act]={text:S.text,ov:S.ov,set:S.set}}else{S.parts=null;act=0}
+  decks=[];return!(S.sample&&old);
 }
-const fname=()=>(deck.title||'보고서').replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,60);
+const fname=()=>((decks[0]||deck)?.title||'보고서').replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,60);
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000)}
 async function exportHTML(){
   toast('파일을 만들고 있어요…');
   const used=S.media,parts=[];
-  const head=JSON.stringify({v:1,id:S.id,text:S.text,ov:S.ov,set:{...S.set,date:S.set.date||today()}}).slice(0,-1);
+  sync();const P0=S.parts[0],dset=s=>({...s,date:s.date||today()});
+  const head=JSON.stringify({v:1,id:S.id,text:P0.text,ov:P0.ov,set:dset(P0.set),...(PS()?{parts:S.parts.slice(1).map(p=>({text:p.text,ov:p.ov,set:dset(p.set)}))}:{})}).slice(0,-1);
   parts.push(head.replace(/</g,'\\u003c')+',"media":[');
   for(const[i,m]of used.entries()){const{blob,url,...r}=m;parts.push((i?',':'')+JSON.stringify(r).replace(/</g,'\\u003c').slice(0,-1)+',"data":"');parts.push(await fileURL(blob));parts.push('"}')}
   parts.push(']}');
   const mk='<script type="application/json" id="embedded">',a=SRC.indexOf(mk)+mk.length,b=SRC.indexOf('<'+'/script>',a);
-  const blob=new Blob([SRC.slice(0,a).replace(/<title>[^<]*<\/title>/,()=>`<title>${esc(deck.title)}</title>`),...parts,SRC.slice(b)],{type:'text/html'});
+  const blob=new Blob([SRC.slice(0,a).replace(/<title>[^<]*<\/title>/,()=>`<title>${esc((decks[0]||deck).title)}</title>`),...parts,SRC.slice(b)],{type:'text/html'});
   return blob;
 }
 /* PPT로 저장: 화면에 그려진 슬라이드를 재서, 글은 고칠 수 있는 글상자로, 나머지는 같은 자리의 도형·사진·영상으로 옮긴다 */
@@ -1590,13 +1620,14 @@ async function slidePpt(pp,node,T){
 async function exportPPT(){
   let P;try{P=await loadPptx()}catch(_){toast('PPT 변환 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.',5000);return}
   await document.fonts.ready;
-  const pp=new P();pp.defineLayout({name:'RD',width:13.333,height:7.5});pp.layout='RD';pp.title=deck.title||'보고서';pp.author=S.set.rep||'';pp.company=S.set.co||'';
+  const pp=new P();pp.defineLayout({name:'RD',width:13.333,height:7.5});pp.layout='RD';const s0=S.parts?.[0]?.set||S.set;pp.title=(decks[0]||deck)?.title||'보고서';pp.author=s0.rep||'';pp.company=s0.co||'';
   for(const[i,f]of flat.entries()){toast(`PPT로 바꾸는 중… ${i+1} / ${flat.length}`,60000);await slidePpt(pp,f.node);await new Promise(r=>setTimeout(r))}
   return pp.write({outputType:'blob'});
 }
 async function loadPack(o){
   const ms=[];for(const m of o.media){const b=await(await fetch(m.data)).blob();const{data,...r}=m;ms.push({...r,blob:b,url:URL.createObjectURL(b)})}
   Object.assign(S,{id:o.id,text:o.text,ov:o.ov||[],media:ms,sample:false});S.set={...S.set,...o.set};deck=null;undoS=[];stored=new Set();
+  act=0;decks=[];S.parts=o.parts?.length?[{text:S.text,ov:S.ov,set:S.set},...o.parts.map(p=>({text:p.text,ov:p.ov||[],set:{...DEFSET(),...p.set}}))]:null;
 }
 async function openDeck(f){
   const t=await f.text(),mk='id="embedded">',a=t.indexOf(mk)+mk.length,b=t.indexOf('<'+'/script>',a);
@@ -1609,7 +1640,7 @@ function ask(t,p,y,fn){$('#askT').textContent=t;$('#askP').textContent=p;$('#ask
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('#bHelp').onclick=()=>$('#dHelp').showModal();
 $('#bUndo').onclick=undo;
-const clearAll=()=>{S.id=uid();S.text='';S.ov=[];S.media=[];S.sample=false;S.set.date='';deck=null;undoS=[];render();persist();$('#src').focus()};
+const clearAll=()=>{if(act){load(0)}S.parts=null;act=0;decks=[];S.id=uid();S.text='';S.ov=[];S.media=[];S.sample=false;S.set.date='';deck=null;undoS=[];render();persist();$('#src').focus()};
 $('#bClear').onclick=clearAll;
 $('#bNew').onclick=()=>S.sample||!S.text.trim()?clearAll():ask('새 보고서를 시작할까요?','지금 보고서는 화면에서 사라집니다. 남겨두려면 먼저 ‘파일로 저장’을 눌러 주세요.','새로 시작',clearAll);
 $('#bOpen').onclick=()=>$('#fopen').click();
@@ -1634,19 +1665,34 @@ $('#mAdd').onclick=()=>$('#fmerge').click();
 $('#fmerge').onchange=e=>{const fs=e.target.files;mQueue(fs);e.target.value=''};
 $('#mList').onclick=e=>{const b=e.target.closest('[data-mo]');if(!b)return;const i=+b.dataset.mi,o=b.dataset.mo;
   if(o==='rm')mQ.splice(i,1);else{const j=o==='up'?i-1:i+1;[mQ[i],mQ[j]]=[mQ[j],mQ[i]]}mPaint()};
+$('#ptabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  const go=()=>{const k=flat.findIndex(f=>f.part===act);if(k>=0)$('#board').children[k]?.scrollIntoView({block:'start',behavior:'smooth'})};
+  if(d.pk!=null){usePart(+d.pk);go();return}
+  if(d.pu!=null){const k=+d.pu;sync();[S.parts[k-1],S.parts[k]]=[S.parts[k],S.parts[k-1]];[decks[k-1],decks[k]]=[decks[k],decks[k-1]];if(act===k)act=k-1;else if(act===k-1)act=k;undoS=[];render();persist();return}
+  if(d.px!=null){const k=+d.px;ask('이 보고서를 뺄까요?',`‘${decks[k]?.title||'보고서'}’의 슬라이드가 모두 빠집니다. 남겨두려면 먼저 ‘파일로 저장’을 눌러 주세요.`,'빼기',()=>{
+    sync();S.parts.splice(k,1);decks.splice(k,1);if(act===k)load(0);else if(act>k)act--;undoS=[];render();persist();toast('보고서를 뺐어요')})}
+};
+async function deckToPart(d){ // 파일 하나 → 따로 선 보고서 하나. 리포트덱 파일은 표지·색·테마·로고·슬라이드 설정까지 그대로
+  if(d.o){const{line,ov}=await deckMedia(d),L=[];for(const l of d.o.text.split('\n'))L.push(await line(l));
+    return{text:L.join('\n'),ov:(d.o.ov||[]).map(x=>ov(x)),set:{...DEFSET(),...d.o.set}}}
+  const{text}=await pptText([d],{fresh:true});sync();return{text,ov:[],set:{...S.parts[0].set,date:''}}; // 파워포인트는 처음 보고서 양식을 빌려 쓴다
+}
 $('#mGo').onclick=async()=>{
-  const decks=mQ.filter(q=>q.d).map(q=>q.d),fresh=document.querySelector('[name=mWhere]:checked').value==='new'||S.sample||!S.text.trim();
-  const go=async()=>{$('#mGo').disabled=true;toast('합치는 중…',60000);
-    try{snap();
-      const{text:t,marks}=await pptText(decks,{fresh,sections:$('#mSec').checked});
-      if(S.sample){const keep=new Set([...t.matchAll(/\[(?:사진|영상): (.+?)\]/g)].map(m=>m[1]));S.media=S.media.filter(m=>keep.has(m.name))} // 예시 사진은 비운다
-      if(fresh){S.ov=[];deck=null}
-      const from=fresh?0:tailAt();if(fresh)S.text=t;else appendText(t);S.sample=false;$('#dMerge').close();applyMarks(marks,from);render();persist();
-      const n=decks.reduce((a,d)=>a+d.slides.length,0);toast(`파일 ${decks.length}개, ${n}장을 합쳐 슬라이드 ${flat.length}장으로 만들었어요`,5000);
-      $('#src').scrollTop=fresh?0:$('#src').scrollHeight}
-    catch(err){console.error(err);toast('합치지 못했어요. 파일을 다시 골라 주세요.',5000)}
+  const ds=mQ.filter(q=>q.d).map(q=>q.d),fresh=document.querySelector('[name=mWhere]:checked').value==='new'||S.sample||!S.text.trim();
+  const go=async()=>{$('#mGo').disabled=true;toast('붙이는 중…',60000);
+    try{
+      const ps=[];for(const d of ds)ps.push(await deckToPart(d));if(!ps.length)return;
+      let first;
+      if(fresh){
+        if(S.sample){const keep=new Set(ps.flatMap(p=>[...p.text.matchAll(/\[(?:사진|영상): (.+?)\]/g)].map(m=>m[1])));S.media=S.media.filter(m=>keep.has(m.name))} // 예시 사진은 비운다
+        S.parts=ps;decks=[];load(0);undoS=[];first=0;S.id=uid();
+      }else{snap();sync();first=S.parts.length;S.parts.push(...ps)}
+      S.sample=false;$('#dMerge').close();render();persist();
+      toast(fresh?`보고서 ${ps.length}개를 차례로 이었어요. 각 보고서는 자기 양식 그대로입니다`:`보고서 ${ps.length}개를 뒤에 이었어요. 왼쪽 위 탭에서 보고서별로 고칠 수 있어요`,5000);
+      const k=flat.findIndex(f=>f.part===first);if(k>=0)$('#board').children[k]?.scrollIntoView({block:'start',behavior:'smooth'})}
+    catch(err){console.error(err);toast('붙이지 못했어요. 파일을 다시 골라 주세요.',5000)}
     finally{$('#mGo').disabled=false}};
-  if(fresh&&!S.sample&&S.text.trim()){$('#dMerge').close();ask('새 보고서로 합칠까요?','지금 보고서는 화면에서 사라집니다. 남겨두려면 먼저 ‘파일로 저장’을 눌러 주세요. 되돌리기로 돌아올 수도 있어요.','새로 합치기',go)}else go();
+  if(fresh&&!S.sample&&S.text.trim()){$('#dMerge').close();ask('지금 보고서 없이 이을까요?','지금 보고서는 화면에서 사라집니다. 남겨두려면 먼저 ‘파일로 저장’을 눌러 주세요.','새로 잇기',go)}else go();
 };
 $('#bSave').onclick=async()=>{const b=await exportHTML();dl(b,fname()+'.html');toast(`저장했어요 (${(b.size/1048576).toFixed(1)}MB). 이 파일 하나로 발표와 수정이 됩니다`,5000)};
 $('#bPdf').onclick=()=>window.print();
@@ -1678,14 +1724,15 @@ ta.onpaste=e=>{
 };
 const caretSync=()=>{if(!deck)return;const ln=ta.value.slice(0,ta.selectionStart).split('\n').length-1;const i=deck.slides.findIndex(s=>ln>=s.start&&ln<s.end);mark(i,true)};
 ta.onclick=caretSync;ta.onkeyup=e=>/Arrow|Page|Home|End/.test(e.key)&&caretSync();
-function mark(src,scroll){let first=null;document.querySelectorAll('.card').forEach(c=>{const on=c._f.src===src&&src>=0;c.classList.toggle('on',on);if(on&&!first)first=c});if(first&&scroll)first.scrollIntoView({block:'nearest',behavior:'smooth'})}
+function mark(src,scroll){let first=null;document.querySelectorAll('.card').forEach(c=>{const on=c._f.src===src&&src>=0&&c._f.part===act;c.classList.toggle('on',on);if(on&&!first)first=c});if(first&&scroll)first.scrollIntoView({block:'nearest',behavior:'smooth'})}
 function goSrc(f){const L=linesOf(),s=f.s;const a=L.slice(0,s.start).join('\n').length+(s.start?1:0),b=L.slice(0,s.end).join('\n').length;ta.focus();ta.setSelectionRange(a,b);const lh=24.5;ta.scrollTop=Math.max(0,s.start*lh-60);mark(f.src)}
 
 const B=$('#board');
-B.addEventListener('change',e=>{const k=e.target.dataset.b,c=e.target.closest('.card');if(!k)return;const i=c._f.src;change(()=>setOv(i,{[k]:e.target.value||null}))});
+const onCard=e=>{const c=e.target.closest?.('.card');if(c?._f&&c._f.part!==act)usePart(c._f.part);return c}; // 다른 보고서의 장을 만지면 그 보고서로 넘어간다
+B.addEventListener('change',e=>{const k=e.target.dataset.b,c=onCard(e);if(!k)return;const i=c._f.src;change(()=>setOv(i,{[k]:e.target.value||null}))});
 B.addEventListener('click',e=>{
   if(fdMoved){fdMoved=false;return}
-  const c=e.target.closest('.card');if(!c)return;const f=c._f,i=f.src,b=e.target.closest('[data-b]')?.dataset.b;
+  const c=onCard(e);if(!c)return;const f=c._f,i=f.src,b=e.target.closest('[data-b]')?.dataset.b;
   if(b==='go')return f.src>=0?goSrc(f):0;
   if(b==='uncolor')return change(()=>{setOv(i,{color:null});toast('보고서 대표 색으로 맞췄어요')});
   if(b==='unfree')return change(()=>{setOv(i,{free:null,frame:null});toast('사진을 자동 배치로 되돌렸어요')});
@@ -1703,10 +1750,10 @@ B.addEventListener('click',e=>{
   }
   if(i>=0)mark(i);
 });
-B.addEventListener('keydown',e=>{const t=e.target.closest('.e');if(!t)return;if(e.key==='Enter'){e.preventDefault();t.blur()}if(e.key==='Escape'){e.preventDefault();t.textContent=t.dataset.set?(S.set[t.dataset.set]||today()):srcOf(t).now;t.blur()}});
+B.addEventListener('keydown',e=>{const t=e.target.closest('.e');if(!t)return;onCard(e);if(e.key==='Enter'){e.preventDefault();t.blur()}if(e.key==='Escape'){e.preventDefault();t.textContent=t.dataset.set?(S.set[t.dataset.set]||today()):srcOf(t).now;t.blur()}});
 function setInfo(k,v){v=v.replace(/\s+/g,' ').trim();if(k==='date'&&v===today())v='';if(S.set[k]===v&&v)return;S.set[k]=v;setTimeout(()=>{render();persist()})}
 function srcOf(t){const f=t.closest('.card')._f,ln=f.s.start+ +t.dataset.l,l=linesOf()[ln]??'',a=+t.dataset.s,b=+t.dataset.e;return{ln,l,a,b,now:l.slice(a,b).replace(/\*\*/g,'')}}
-B.addEventListener('focusout',e=>{const t=e.target.closest('.e');if(!t||!t.isConnected)return;if(t.dataset.set){setInfo(t.dataset.set,t.textContent);return}const n=t.textContent.replace(/\s*\n\s*/g,' ').trim(),{ln,l,a,b,now}=srcOf(t);if(n===now.trim())return;
+B.addEventListener('focusout',e=>{const t=e.target.closest('.e');if(!t||!t.isConnected)return;onCard(e);if(t.dataset.set){setInfo(t.dataset.set,t.textContent);return}const n=t.textContent.replace(/\s*\n\s*/g,' ').trim(),{ln,l,a,b,now}=srcOf(t);if(n===now.trim())return;
   const L=linesOf();snap();const x=l.slice(0,a)+n+l.slice(b);
   if(!n&&b-a>=l.trim().length-6)L.splice(ln,1);else L[ln]=x;
   S.text=L.join('\n');S.sample=false;setTimeout(()=>{render();persist()})});
@@ -1719,6 +1766,7 @@ const clearT=()=>{document.querySelectorAll('.target').forEach(x=>x.classList.re
 document.addEventListener('dragover',e=>{const isF=e.dataTransfer.types.includes('Files');if(!isF&&!dragM)return;if(dragM&&e.target===ta)return;e.preventDefault();clearT();const c=e.target.closest?.('.card');if(c&&c._f.src>=0&&!['section','end'].includes(c._f.s.kind))c.classList.add('target');else if(isF)$('#panel').classList.add('drag')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)clearT()});
 document.addEventListener('drop',e=>{const c=e.target.closest?.('.card'),src=c&&c.classList.contains('target')?c._f.src:null,fs=[...e.dataTransfer.files];
+  if(src!=null)usePart(c._f.part);
   if(dragM&&!fs.length){if(e.target===ta)return;e.preventDefault();clearT();const m=dragM;dragM=null;moveMedia(m,src);return}
   if(fs.length){e.preventDefault();clearT();handleFiles(fs,src)}});
 function moveMedia(m,src){ // 사진을 다른 슬라이드로 옮기기
@@ -1769,7 +1817,10 @@ function endFree(e,cancel){
   d.sl.querySelector('.zone')?.remove();d.fig.classList.remove('drag');d.fig.parentElement.style.overflow='';d.fig.style.cssText=d.css;
   if(!d.moved||cancel)return;fdMoved=true;setTimeout(()=>fdMoved=false,300);
   const over=document.elementFromPoint(e.clientX,e.clientY)?.closest('.card');
-  if(over&&over!==d.c){const m=S.media.find(x=>x.id===d.id);if(over._f.src>=0&&!['section','end'].includes(over._f.s.kind))moveMedia(m,over._f.src);return}
+  if(over&&over!==d.c){const m=S.media.find(x=>x.id===d.id);
+    if(over._f.part!==d.f.part){toast('다른 보고서로는 옮길 수 없어요. 그 보고서에서 + 사진으로 넣어 주세요');return}
+    usePart(d.f.part);if(over._f.src>=0&&!['section','end'].includes(over._f.s.kind))moveMedia(m,over._f.src);return}
+  usePart(d.f.part);
   if(!d.can){toast('표지·이어지는 장에서는 사진 위치가 정해져 있어요. 내용 슬라이드에서 옮겨 보세요');return}
   const R=o=>({x:Math.round(o.x),y:Math.round(o.y),w:Math.round(o.w),h:Math.round(o.h)}),free={};
   for(const id in d.rects)free[id]=R(id===d.id?d.r:d.rects[id]);
@@ -1961,6 +2012,7 @@ function fakeVideo(){return new Promise(res=>{
     dr();mr.start();const iv=setInterval(()=>{dr();if(t>76){clearInterval(iv);mr.stop()}},45);
   }catch(_){res(null)}})}
 async function loadSample(){
+  if(act)load(0);S.parts=null;act=0;decks=[];
   S.text=SAMPLE;S.sample=true;S.ov=[];S.media=[];deck=null;render();
   const id=S.id;
   await Promise.all(PICS.map(async([n,p,q],i)=>{let b=null;try{const ac=new AbortController();setTimeout(()=>ac.abort(),8000);const r=await fetch(`${UNS}${p}?auto=format&fit=crop&q=75&${q}`,{signal:ac.signal});if(r.ok)b=await r.blob()}catch(_){}
