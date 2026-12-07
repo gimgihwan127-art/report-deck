@@ -83,6 +83,7 @@ details.set>summary{padding:13px 0;cursor:pointer;font-weight:600;color:var(--br
 .bar button{background:none;border:0;color:inherit;padding:4px 7px;white-space:nowrap}
 .bar button:hover,.bar select:hover{color:#fff;background:#ffffff1c}
 .bar .sp{flex:1}
+.bar .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px;box-shadow:0 0 0 1px #fff8}
 .bar :focus-visible{outline-color:#fff}
 .frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#777}
 .card.on .frame{outline:3px solid #fff;outline-offset:3px}
@@ -605,6 +606,12 @@ function parse(src){
   const lines=src.split('\n');
   if(slides.length)slides[0].start=0;
   slides.forEach((s,i)=>{s.end=i+1<slides.length?slides[i+1].start:lines.length;s.kind==='body'&&build(s)});
+  { // 구분 페이지 번호: 제목만 있는 장(이어 붙인 보고서의 표지 등)도 구분 페이지로 세어 01, 02…를 매긴다
+    let n=0,cur=null;
+    for(const s of slides){
+      if(s.kind==='section'&&s.title||s.kind==='body'&&s.sec&&s.sec.title===s.title){n++;if(s.sec&&s.sec.title===s.title)s.sec.n=n;else s.sec={title:s.title,n};cur=s.sec}
+      else if(s.kind==='body'&&cur)s.sec=cur}
+  }
   return{slides,title:cover[0]?.text||slides.find(s=>s.title)?.title.text||'보고서',lines};
 }
 function build(s){
@@ -976,6 +983,7 @@ function makeNode(s,fr,theme,ov,ctx){
   const F={...facts({...c,media:s.media},ov)};
   const el=document.createElement('div');
   el.className=`slide ${theme} f-${fr} th-${S.set.theme||'cobalt'}`;
+  if(ov?.color)el.style.setProperty('--brand',ov.color); // 다른 보고서에서 들여온 장은 그 보고서의 대표 색을 따로 쓴다
   const head=s.kind==='cover'?'':`<div class="hd"><span>${esc(ctx.title)}</span><span>${s.sec?String(s.sec.n).padStart(2,'0')+' / '+esc(s.sec.title.text):''}</span><span class="pg"></span></div>`;
   el.innerHTML=(TH().lay[fr]||LAY[fr])(c,F,{viz:F.viz,free:F.free},ctx)+(fr==='end'?'':head);
   return el;
@@ -1099,6 +1107,7 @@ function paint(){
       else h+=`<span>${FRAME[f.frame]}</span>`;
       if(kp)h+=`<select data-b="viz" aria-label="숫자 표현">${opt(['','숫자 자동'],ov?.viz)}${Object.entries(VIZ).map(e=>opt(e,ov?.viz)).join('')}</select>`;
       if(f.frame!=='F')h+=`<select data-b="theme" aria-label="배경">${opt(['','배경 자동'],ov?.theme)}${Object.entries(THEME).map(e=>opt(e,ov?.theme)).join('')}</select>`;
+      if(ov?.color&&S.set.theme!=='stage')h+=`<button data-b="uncolor" title="이 장에만 따로 입힌 색을 빼고 보고서 대표 색으로 맞추기"><i class="dot" style="background:${esc(ov.color)}"></i>개별 색</button>`;
       if(ov?.free)h+=`<button data-b="unfree" title="옮긴 사진 위치를 지우고 자동 배치로 되돌리기">자동 배치로</button>`;
       h+=`<span class="sp"></span>`;
       if(!['section','end'].includes(f.s.kind))h+=`<button data-b="add" title="사진·영상 넣기">+ 사진</button>`;
@@ -1309,6 +1318,9 @@ function appendText(t){ // 원고 끝에 잇되, 마지막이 ‘감사합니다
   else S.text=S.text.trimEnd()+'\n\n'+t;
 }
 const short60=x=>(x||'').replace(/\s+/g,' ').trim().slice(0,60);
+// 들여온 제목 앞의 번호(1. / Ⅱ. / 01 / (3) / 제2장 / □)는 떼어 낸다. 번호는 구분 페이지가 따로 매긴다
+const NUMPRE=/^(?:\d{1,2}\s*[.．)]\s*|0\d\s+|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\s*[.．]?\s*|[IVX]{1,4}\s*[.．]\s*|\(\d{1,2}\)\s*|제\s*\d+\s*[장절부]\s*[.:]?\s*|[□■▣◆◇❏]\s*|#{1,4}\s+)+/;
+const cleanT=x=>{const s=short60(x),c=s.replace(NUMPRE,'').trim();return c||s};
 async function deckMedia(d){ // 리포트덱 파일 속 사진을 이름이 겹치지 않게 들여오고, 원고 속 이름·사진 번호를 바꿔 준다
   const names=new Map(),ids={};
   const add=async name=>{if(names.has(name))return names.get(name);const m=d.o.media?.find(x=>x.name===name);if(!m){names.set(name,name);return name}
@@ -1324,18 +1336,21 @@ async function pptText(decks,{sections=true,fresh=false}={}){ // 여러 파워�
     const d=decks.shift(),{line,ov}=await deckMedia(d),L=[];
     for(const l of d.o.text.split('\n'))L.push(await line(l));
     out.push(L.join('\n').trimEnd());d.d.slides.forEach((s,i)=>{const o=ov(d.o.ov?.[i]);if(o&&s.title)marks.push({t:short60(s.title.text),o})});
+    if(d.o.set?.color)S.set.color=d.o.set.color; // 바탕이 된 보고서의 대표 색을 그대로 쓴다
     st=headStyle(out[0]);
   }
   const sl=st?st.sl:x=>`${sections&&many?'##':'#'} ${x}`,sec=st?st.sec:x=>`# ${x}`,subOf=st?st.sub:x=>`${sections&&many?'####':'###'} ${x}`;
-  const short=short60;
+  const short=cleanT;
   for(const[fi,d]of decks.entries()){
     if(d.o){ // 리포트덱 파일: 슬라이드 제목만 이 원고 모양으로 바꾸고 본문 줄은 그대로 옮긴다
       const{line,ov}=await deckMedia(d),cv=d.d.slides.find(s=>s.kind==='cover');
       const ttl=short(cv?.title?.text||d.d.title||d.base),L=d.o.text.split('\n');
-      if(!st&&fi===0&&!out.length){out.push(ttl);for(const x of cv?.subs||[])out.push(x.text);if(sections&&many)out.push('',sec(ttl))}
-      else if(sections)out.push('',sec(ttl));
+      // 그 보고서의 대표 색이 지금 보고서와 다르면, 들여온 장마다 그 색을 따로 입힌다
+      const fc=d.o.set?.color,col=!st&&fi===0&&!out.length?null:fc&&fc.toLowerCase()!==(S.set.color||'').toLowerCase()?fc:null;
+      if(!st&&fi===0&&!out.length){out.push(ttl);for(const x of cv?.subs||[])out.push(x.text);if(fc)S.set.color=fc;if(sections&&many)out.push('',sec(ttl))}
+      else if(sections){out.push('',sec(ttl));if(col)marks.push({t:ttl,o:{color:col}})}
       for(const[i,s]of d.d.slides.entries()){
-        if(s.kind==='section'){out.push('',sec(short(s.title.text)));continue}
+        if(s.kind==='section'){const t=short(s.title.text);out.push('',sec(t));const o=ov(d.o.ov?.[i]);if(o||col)marks.push({t,o:{...(col?{color:col}:{}),...o}});continue}
         if(s.kind!=='body')continue; // 표지·마침 장은 빼고 이어 붙인다
         out.push('',s.title?sl(short(s.title.text)):'---');
         for(const t of s.toks){
@@ -1344,7 +1359,7 @@ async function pptText(decks,{sections=true,fresh=false}={}){ // 여러 파워�
           if(t.role==='sub'&&['md','roman','num','box','han','paren'].includes(t.t))out.push(subOf(t.text));
           else{const l=await line(L[t.ln]);out.push(t.t==='md'?bodyLine(t.text):l)}
         }
-        if(s.title){const o=ov(d.o.ov?.[i]);if(o)marks.push({t:short(s.title.text),o})} // 사진을 들여온 뒤라야 사진 번호를 바꿀 수 있다
+        if(s.title){const o=ov(d.o.ov?.[i]);if(o||col)marks.push({t:short(s.title.text),o:{...(col?{color:col}:{}),...o}})} // 사진을 들여온 뒤라야 사진 번호를 바꿀 수 있다
       }
       continue;
     }
@@ -1672,6 +1687,7 @@ B.addEventListener('click',e=>{
   if(fdMoved){fdMoved=false;return}
   const c=e.target.closest('.card');if(!c)return;const f=c._f,i=f.src,b=e.target.closest('[data-b]')?.dataset.b;
   if(b==='go')return f.src>=0?goSrc(f):0;
+  if(b==='uncolor')return change(()=>{setOv(i,{color:null});toast('보고서 대표 색으로 맞췄어요')});
   if(b==='unfree')return change(()=>{setOv(i,{free:null,frame:null});toast('사진을 자동 배치로 되돌렸어요')});
   if(b==='shuf')return change(()=>{const l=f.cands,n=l[(l.indexOf(f.frame)+1)%l.length];setOv(i,{frame:n})});
   if(b==='add'){addAt=i;$('#file').click();return}
