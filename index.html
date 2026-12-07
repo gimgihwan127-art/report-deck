@@ -994,6 +994,12 @@ function makeNode(s,fr,theme,ov,ctx){
   el.style.setProperty('--brand',ov?.color||S.set.color); // 보고서마다(또는 장마다) 대표 색이 다를 수 있다
   const head=s.kind==='cover'?'':`<div class="hd"><span>${esc(ctx.title)}</span><span>${s.sec?String(s.sec.n).padStart(2,'0')+' / '+esc(s.sec.title.text):''}</span><span class="pg"></span></div>`;
   el.innerHTML=(TH().lay[fr]||LAY[fr])(c,F,{viz:F.viz,free:F.free},ctx)+(fr==='end'?'':head);
+  if(ov?.free&&fr!=='Z'){ // 고른 레이아웃은 그대로 두고, 옮긴 사진만 놓은 자리에 얹는다
+    const P=F.media.filter(m=>ov.free[m.id]);
+    if(P.length){P.forEach(m=>el.querySelector(`.m[data-m="${m.id}"]`)?.remove());
+      const ly=document.createElement('div');ly.className='mz free pin';ly.style.cssText='left:0;top:0;width:1600px;height:900px';
+      ly.innerHTML=P.map(m=>figHTML({...ov.free[m.id],m})).join('');el.append(ly)}
+  }
   return el;
 }
 function fit(el){
@@ -1131,7 +1137,7 @@ function paint(){
       if(kp)h+=`<select data-b="viz" aria-label="숫자 표현">${opt(['','숫자 자동'],ov?.viz)}${Object.entries(VIZ).map(e=>opt(e,ov?.viz)).join('')}</select>`;
       if(f.frame!=='F')h+=`<select data-b="theme" aria-label="배경">${opt(['','배경 자동'],ov?.theme)}${Object.entries(THEME).map(e=>opt(e,ov?.theme)).join('')}</select>`;
       if(ov?.color&&S.set.theme!=='stage')h+=`<button data-b="uncolor" title="이 장에만 따로 입힌 색을 빼고 보고서 대표 색으로 맞추기"><i class="dot" style="background:${esc(ov.color)}"></i>개별 색</button>`;
-      if(ov?.free)h+=`<button data-b="unfree" title="옮긴 사진 위치를 지우고 자동 배치로 되돌리기">자동 배치로</button>`;
+      if(ov?.free)h+=ov.frame==='Z'?`<button data-b="unfree" title="옮긴 사진 위치를 지우고 자동 배치로 되돌리기">자동 배치로</button>`:`<button data-b="unfree" title="옮긴 사진을 이 레이아웃의 원래 자리로 되돌리기">사진 제자리</button>`;
       h+=`<span class="sp"></span>`;
       if(!['section','end'].includes(f.s.kind))h+=`<button data-b="add" title="사진·영상 넣기">+ 사진</button>`;
       if(f.s.kind!=='cover')h+=`<button data-b="up" aria-label="앞으로" title="앞으로">↑</button><button data-b="down" aria-label="뒤로" title="뒤로">↓</button><button data-b="del">삭제</button>`;
@@ -1735,7 +1741,7 @@ B.addEventListener('click',e=>{
   const c=onCard(e);if(!c)return;const f=c._f,i=f.src,b=e.target.closest('[data-b]')?.dataset.b;
   if(b==='go')return f.src>=0?goSrc(f):0;
   if(b==='uncolor')return change(()=>{setOv(i,{color:null});toast('보고서 대표 색으로 맞췄어요')});
-  if(b==='unfree')return change(()=>{setOv(i,{free:null,frame:null});toast('사진을 자동 배치로 되돌렸어요')});
+  if(b==='unfree')return change(()=>{const z=S.ov[i]?.frame==='Z';setOv(i,z?{free:null,frame:null}:{free:null});toast(z?'사진을 자동 배치로 되돌렸어요':'사진을 레이아웃 원래 자리로 되돌렸어요')});
   if(b==='shuf')return change(()=>{const l=f.cands,n=l[(l.indexOf(f.frame)+1)%l.length];setOv(i,{frame:n})});
   if(b==='add'){addAt=i;$('#file').click();return}
   if(b==='del')return change(()=>{const L=linesOf();L.splice(f.s.start,f.s.end-f.s.start);S.text=L.join('\n');toast('지웠어요. 되돌리기로 복구할 수 있습니다')});
@@ -1783,7 +1789,9 @@ B.addEventListener('pointerdown',e=>{
   const rects={};sl.querySelectorAll('.m[data-m]').forEach(g=>{const r=g.getBoundingClientRect();rects[g.dataset.m]={x:(r.left-sr.left)/k,y:(r.top-sr.top)/k,w:r.width/k,h:r.height/k}});
   const pr=fig.parentElement.getBoundingClientRect();
   fd={fig,c,f,sl,k,id:fig.dataset.m,rz:e.target.dataset.rz||null,x0:e.clientX,y0:e.clientY,r0:rects[fig.dataset.m],r:rects[fig.dataset.m],rects,
-    can:f.src>=0&&f.s.kind==='body'&&f.p===0,px:(pr.left-sr.left)/k,py:(pr.top-sr.top)/k,css:fig.style.cssText,moved:false};
+    can:f.src>=0&&['body','cover'].includes(f.s.kind)&&f.p===0,
+    keep:f.s.kind==='cover'||(()=>{const fr=(f.part===act?S.ov:S.parts?.[f.part]?.ov||[])[f.src]?.frame;return!!fr&&fr!=='Z'})(), /* 직접 고른 레이아웃이면 글은 그대로, 사진만 옮긴다 */
+    px:(pr.left-sr.left)/k,py:(pr.top-sr.top)/k,css:fig.style.cssText,moved:false};
   fig.setPointerCapture(e.pointerId);e.preventDefault();
 });
 B.addEventListener('pointermove',e=>{
@@ -1808,7 +1816,7 @@ B.addEventListener('pointermove',e=>{
     else if(!e.altKey){if(z.includes('w'))L+=near([L],LX);if(z.includes('e'))R+=near([R],LX);if(z.includes('n'))T+=near([T],LY);if(z.includes('s'))Bt+=near([Bt],LY)}
     r={x:L,y:T,w:R-L,h:Bt-T}}
   d.r=r;Object.assign(d.fig.style,{left:r.x-d.px+'px',top:r.y-d.py+'px',width:r.w+'px',height:r.h+'px'});
-  if(d.can){ // 글이 들어갈 자리를 미리 보여준다
+  if(d.can&&!d.keep){ // 글이 들어갈 자리를 미리 보여준다
     const sp=freeSpot([...others,r]);let z=d.sl.querySelector('.zone');if(!z){z=document.createElement('div');z.className='zone';z.textContent='글 자리';d.sl.append(z)}
     Object.assign(z.style,{left:sp.x+'px',top:sp.y+'px',width:sp.w+'px',height:sp.h+'px'})}
 });
@@ -1821,10 +1829,12 @@ function endFree(e,cancel){
     if(over._f.part!==d.f.part){toast('다른 보고서로는 옮길 수 없어요. 그 보고서에서 + 사진으로 넣어 주세요');return}
     usePart(d.f.part);if(over._f.src>=0&&!['section','end'].includes(over._f.s.kind))moveMedia(m,over._f.src);return}
   usePart(d.f.part);
-  if(!d.can){toast('표지·이어지는 장에서는 사진 위치가 정해져 있어요. 내용 슬라이드에서 옮겨 보세요');return}
+  if(!d.can){toast('이어지는 장에서는 사진 위치가 정해져 있어요. 그 장의 첫 슬라이드에서 옮겨 보세요');return}
   const R=o=>({x:Math.round(o.x),y:Math.round(o.y),w:Math.round(o.w),h:Math.round(o.h)}),free={};
   for(const id in d.rects)free[id]=R(id===d.id?d.r:d.rects[id]);
-  change(()=>setOv(d.f.src,{frame:'Z',free}));
+  const first=!S.ov[d.f.src]?.free;
+  change(()=>setOv(d.f.src,d.keep?{free}:{frame:'Z',free}));
+  if(first)toast(d.keep?'고른 레이아웃은 그대로 두고 사진만 옮겼어요':'글이 사진을 피해 다시 배치됐어요. 레이아웃을 고르면 그 레이아웃 위에 사진이 그대로 남아요',4200);
 }
 B.addEventListener('pointerup',e=>endFree(e));
 B.addEventListener('pointercancel',e=>endFree(e,true));
