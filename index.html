@@ -83,6 +83,9 @@ details.set>summary{padding:13px 0;cursor:pointer;font-weight:600;color:var(--br
 .bar button{background:none;border:0;color:inherit;padding:4px 7px;white-space:nowrap}
 .bar button:hover,.bar select:hover{color:#fff;background:#ffffff1c}
 .bar .sp{flex:1}
+.bar .fz{display:inline-flex;align-items:center;margin-left:4px;padding-left:6px;border-left:1px solid #ffffff30;white-space:nowrap}
+.bar .fz b{font-weight:400;opacity:.7;margin-right:1px}.bar .fz button{padding:4px 5px}
+.bar .fz .pc{min-width:3.3em;font-variant-numeric:tabular-nums;opacity:.75}.bar .fz .pc.on{opacity:1;color:#fff;font-weight:600;text-decoration:underline dotted}
 .bar .ptag{background:#fff;color:#222;font-weight:600;padding:2px 8px;margin-right:6px;white-space:nowrap}
 .card.other .bar{opacity:.55}
 .ptabs{display:flex;flex-wrap:wrap;gap:6px;padding:14px 20px 0}
@@ -137,19 +140,19 @@ dialog .row .p:disabled{opacity:.4;cursor:default}
 .hd>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hd .pg{font-variant-numeric:tabular-nums}
 .abs{position:absolute}
-.ttl{font-weight:400;font-size:var(--ts,84px);line-height:1.2;letter-spacing:-.035em;text-wrap:balance;margin:0}
+.ttl{font-weight:400;font-size:calc(var(--ts,84px)*var(--tz,1));line-height:1.2;letter-spacing:-.035em;text-wrap:balance;margin:0}
 .ttl .cont{font-size:.36em;letter-spacing:0;margin-left:.5em;white-space:nowrap;opacity:.75}
 .hl{background:var(--hl);color:var(--hi);-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:.02em .12em .05em}
 .hl.ttlh{line-height:1.2;background-image:none}
-.lead{font-size:36px;line-height:1.36;letter-spacing:-.025em;margin:0;text-wrap:pretty}
+.lead{font-size:calc(36px*var(--tz,1));line-height:1.36;letter-spacing:-.025em;margin:0;text-wrap:pretty}
 .vr{position:absolute;width:1px;background:var(--rule)}
 .hr{height:1px;background:var(--rule);flex:none}
 .arr{display:block;width:96px;height:40px;stroke:currentColor;stroke-width:2.4;fill:none}
 [data-fit]{--k:1;overflow:hidden;display:flex;flex-direction:column;min-width:0;min-height:0}
-[data-fit]>.in{display:flex;flex-direction:column;gap:calc(26px*var(--k));width:100%;font-size:calc(26px*var(--k))}
+[data-fit]>.in{display:flex;flex-direction:column;gap:calc(26px*var(--k)*var(--bz,1));width:100%;font-size:calc(26px*var(--k)*var(--bz,1))}
 .mid>.in{margin:auto 0}.end>.in{margin-top:auto}.start>.in{margin-bottom:auto}
 .tf>.in{padding-block:calc(20px*var(--k))}
-.tf .ttl{font-size:calc(var(--ts)*var(--k))}.tf .lead{font-size:calc(36px*var(--k))}
+.tf .ttl{font-size:calc(var(--ts)*var(--k)*var(--tz,1))}.tf .lead{font-size:calc(36px*var(--k)*var(--tz,1))}
 
 /* ───── 본문 블록 ───── */
 .p{margin:0;line-height:1.58;text-wrap:pretty}
@@ -999,6 +1002,7 @@ function makeNode(s,fr,theme,ov,ctx){
   const el=document.createElement('div');
   el.className=`slide ${theme} f-${fr} th-${S.set.theme||'cobalt'}`;
   el.style.setProperty('--brand',ov?.color||S.set.color); // 보고서마다(또는 장마다) 대표 색이 다를 수 있다
+  if(ov?.tz)el.style.setProperty('--tz',ov.tz);if(ov?.bz)el.style.setProperty('--bz',ov.bz); // 쓰는 사람이 정한 제목·본문 글자 크기
   const head=s.kind==='cover'?'':`<div class="hd"><span>${esc(ctx.title)}</span><span>${s.sec?String(s.sec.n).padStart(2,'0')+' / '+esc(s.sec.title.text):''}</span><span class="pg"></span></div>`;
   el.innerHTML=(TH().lay[fr]||LAY[fr])(c,F,{viz:F.viz,free:F.free},ctx)+(fr==='end'?'':head);
   if(ov?.free&&fr!=='Z'){ // 고른 레이아웃은 그대로 두고, 옮긴 사진만 놓은 자리에 얹는다
@@ -1107,7 +1111,7 @@ function renderPart(K,flat,next,seen){
   const RP=S.parts?.[K]?.raw;
   if(RP){ // 파워포인트 원본 디자인 그대로 들여온 보고서
     deck={title:RP.title,slides:[],lines:[]};S.ov=[];
-    RP.slides.forEach((x,j)=>{const sig='raw¦'+x.id+'¦'+cache.ver;const res=cache.get(sig)||[{frame:'raw',theme:'',node:rawNode(RP,x),k:1,cands:[]}];next.set(sig,res);
+    RP.slides.forEach((x,j)=>{const sig='raw¦'+x.id+'¦'+(x.rz||1)+'¦'+cache.ver;const res=cache.get(sig)||[{frame:'raw',theme:'',node:rawNode(RP,x),k:1,cands:[]}];next.set(sig,res);
       flat.push({...res[0],src:-1,raw:j,p:0,n:1,s:{kind:'raw',media:[],groups:[]},part:K})});
     return;
   }
@@ -1128,6 +1132,9 @@ function renderPart(K,flat,next,seen){
     res.forEach((r,p)=>{flat.push({...r,src:i,p,n:res.length,s,part:K});ctx={...ctx,p2:ctx.p1,p1:r.frame,t2:ctx.t1,t1:r.theme==='photo'?'photo':r.theme}});
   }
 }
+const FZ=[.6,.7,.8,.9,1,1.1,1.2,1.35,1.5,1.7,2];
+const fzHTML=(k,l,v)=>`<span class="fz" title="${l} 글자 크기 (글자를 고치는 중에는 Ctrl+] / Ctrl+[ 로도 바꿀 수 있어요)"><b>${l}</b><button data-b="${k}-" aria-label="${l} 글자 작게">가−</button><button data-b="${k}0" class="pc${v&&v!==1?' on':''}" title="${v&&v!==1?'눌러서 원래 크기로':''}">${Math.round((v||1)*100)}%</button><button data-b="${k}+" aria-label="${l} 글자 크게">가+</button></span>`;
+const fzStep=(v,d)=>{v=v||1;let i=FZ.findIndex(x=>x>=v-.001);if(i<0)i=FZ.length-1;if(d>0)i=FZ[i]>v+.001?i:i+1;else i=FZ[i]<v-.001?i:i-1;const n=FZ[Math.max(0,Math.min(FZ.length-1,i))];return n===1?null:n};
 function paint(){
   const B=$('#board');
   B.querySelector('.empty')?.remove();
@@ -1144,7 +1151,7 @@ function paint(){
     c.classList.toggle('other',PS()&&f.part!==act);
     let h=`<button class="no" data-b="go" title="원고에서 보기">${String(i+1).padStart(2,'0')}</button>`;
     if(PS()&&(i===0||flat[i-1].part!==f.part))h+=`<span class="ptag" title="${esc(decks[f.part]?.title||'')}">보고서 ${f.part+1}</span>`;
-    if(f.raw!=null)h+=`<span title="파워포인트에서 만든 디자인을 그대로 옮겼어요">PPT 원본 디자인</span><span class="sp"></span><button data-b="rup" aria-label="앞으로" title="앞으로">↑</button><button data-b="rdown" aria-label="뒤로" title="뒤로">↓</button><button data-b="rdel">삭제</button>`;
+    if(f.raw!=null)h+=`<span title="파워포인트에서 만든 디자인을 그대로 옮겼어요">PPT 원본 디자인</span>${fzHTML('rz','글자',S.parts[f.part].raw.slides[f.raw]?.rz)}<span class="sp"></span><button data-b="rup" aria-label="앞으로" title="앞으로">↑</button><button data-b="rdown" aria-label="뒤로" title="뒤로">↓</button><button data-b="rdel">삭제</button>`;
     else if(f.src<0)h+=`<span>목차 (자동)</span>`;
     else if(f.p>0)h+=`<span>${f.p+1}/${f.n} 이어짐</span>`;
     else{
@@ -1153,6 +1160,7 @@ function paint(){
       if(kp)h+=`<select data-b="viz" aria-label="숫자 표현">${opt(['','숫자 자동'],ov?.viz)}${Object.entries(VIZ).map(e=>opt(e,ov?.viz)).join('')}</select>`;
       if(f.frame!=='F')h+=`<select data-b="theme" aria-label="배경">${opt(['','배경 자동'],ov?.theme)}${Object.entries(THEME).map(e=>opt(e,ov?.theme)).join('')}</select>`;
       if(ov?.color&&S.set.theme!=='stage')h+=`<button data-b="uncolor" title="이 장에만 따로 입힌 색을 빼고 보고서 대표 색으로 맞추기"><i class="dot" style="background:${esc(ov.color)}"></i>개별 색</button>`;
+      h+=fzHTML('tz','제목',ov?.tz)+(['body'].includes(f.s.kind)?fzHTML('bz','본문',ov?.bz):'');
       if(ov?.free)h+=ov.frame==='Z'?`<button data-b="unfree" title="옮긴 사진 위치를 지우고 자동 배치로 되돌리기">자동 배치로</button>`:`<button data-b="unfree" title="옮긴 사진을 이 레이아웃의 원래 자리로 되돌리기">사진 제자리</button>`;
       h+=`<span class="sp"></span>`;
       if(!['section','end'].includes(f.s.kind))h+=`<button data-b="add" title="사진·영상 넣기">+ 사진</button>`;
@@ -1188,6 +1196,7 @@ let rT;const later=(ms=140)=>{clearTimeout(rT);rT=setTimeout(()=>{render();persi
 function snap(){undoS.push(JSON.stringify({act,text:S.text,ov:S.ov,fit:S.media.map(m=>[m.id,m.fit,m.focus]),theme:S.set.theme}));if(undoS.length>60)undoS.shift()}
 function change(fn){snap();S.sample=S.sample&&false||S.sample;fn();render();persist()}
 function undo(){const u=undoS.pop();if(!u)return;const o=JSON.parse(u);
+  if(o.rawRz){const x=S.parts?.[o.rawRz.part]?.raw?.slides.find(s=>s.id===o.rawRz.id);if(x){if(o.rawRz.v)x.rz=o.rawRz.v;else delete x.rz}render();persist();toast('되돌렸어요');return}
   if(o.rawDel||o.rawSwap){const q=o.rawDel||o.rawSwap,R=S.parts?.[q.part]?.raw;if(R){if(o.rawDel)R.slides.splice(q.at,0,q.slide);else[R.slides[q.a],R.slides[q.b]]=[R.slides[q.b],R.slides[q.a]]}render();persist();toast('되돌렸어요');return}if(o.act!=null&&S.parts?.[o.act])usePart(o.act);S.text=o.text;deck=parse(S.text);S.ov=o.ov;if(o.theme)S.set.theme=o.theme;o.fit.forEach(([id,f,p])=>{const m=S.media.find(x=>x.id===id);if(m){m.fit=f;m.focus=p}});render();persist();toast('되돌렸어요')}
 const linesOf=()=>S.text.split('\n');
 function setOv(i,o){S.ov[i]={...(S.ov[i]||{}),...o};for(const k in S.ov[i])if(!S.ov[i][k])delete S.ov[i][k]}
@@ -1759,7 +1768,9 @@ async function pptxRaw(z,base){ // 파워포인트 파일 → 원본 디자인 �
 }
 function rawNode(R,x){ // 들여온 원본 슬라이드 한 장
   const el=document.createElement('div');el.className='slide raw';
-  el.innerHTML=`<div class="rw" style="left:${(1600-R.w)/2}px;top:${(900-R.h)/2}px;width:${R.w}px;height:${R.h}px">${x.html}</div>`;
+  // 글자 크기: 쓰는 사람이 정한 배율(--rz)을 모든 글자에 곱한다
+  const html=x.html.replace(/font-size:([\d.]+)px/g,'font-size:calc($1px*var(--rz,1))');if(x.rz)el.style.setProperty('--rz',x.rz);
+  el.innerHTML=`<div class="rw" style="left:${(1600-R.w)/2}px;top:${(900-R.h)/2}px;width:${R.w}px;height:${R.h}px">${html}</div>`;
   const U=id=>S.media.find(q=>q.id===id)?.url;
   el.querySelectorAll('img[data-mid]').forEach(i=>{const u=U(i.dataset.mid);if(u)i.src=u});
   el.querySelectorAll('[data-bgm]').forEach(d=>{const u=U(d.dataset.bgm);if(u)d.style.backgroundImage=`url("${u}")`});
@@ -2207,6 +2218,10 @@ B.addEventListener('click',e=>{
   if(fdMoved){fdMoved=false;return}
   const c=onCard(e);if(!c)return;const f=c._f,i=f.src,b=e.target.closest('[data-b]')?.dataset.b;
   if(b==='go')return f.src>=0?goSrc(f):0;
+  const fz=/^(tz|bz|rz)([-+0])$/.exec(b||'');
+  if(fz){const[,k,o]=fz;
+    if(k==='rz'){const x=S.parts[f.part].raw.slides[f.raw];undoS.push(JSON.stringify({rawRz:{part:f.part,id:x.id,v:x.rz||null}}));x.rz=o==='0'?null:fzStep(x.rz,o==='+'?1:-1);if(!x.rz)delete x.rz;render();persist();return}
+    if(i<0)return;return change(()=>setOv(i,{[k]:o==='0'?null:fzStep(S.ov[i]?.[k],o==='+'?1:-1)}))}
   if(f.raw!=null&&/^r(up|down|del)$/.test(b||'')){const R=S.parts[f.part].raw,j=f.raw;
     if(b==='rdel'){const[x]=R.slides.splice(j,1);undoS.push(JSON.stringify({rawDel:{part:f.part,at:j,slide:x}}));if(!R.slides.length){R.slides.push(x);undoS.pop();toast('마지막 장은 지울 수 없어요. 보고서를 통째로 빼려면 위 탭의 ×를 눌러 주세요');return}render();persist();toast('지웠어요. 되돌리기로 복구할 수 있습니다');return}
     const k=b==='rup'?j-1:j+1;if(k<0||k>=R.slides.length)return;[R.slides[j],R.slides[k]]=[R.slides[k],R.slides[j]];undoS.push(JSON.stringify({rawSwap:{part:f.part,a:j,b:k}}));render();persist();return}
@@ -2226,7 +2241,11 @@ B.addEventListener('click',e=>{
   }
   if(i>=0)mark(i);
 });
-B.addEventListener('keydown',e=>{const t=e.target.closest('.e');if(!t)return;onCard(e);if(e.key==='Enter'){e.preventDefault();t.blur()}if(e.key==='Escape'){e.preventDefault();t.textContent=t.dataset.set?(S.set[t.dataset.set]||today()):srcOf(t).now;t.blur()}});
+B.addEventListener('keydown',e=>{const t=e.target.closest('.e');if(!t)return;onCard(e);
+  if((e.ctrlKey||e.metaKey)&&(e.key===']'||e.key==='['||e.key==='>'||e.key==='<')){ // 고치는 글자의 크기: 제목이면 제목, 아니면 본문
+    e.preventDefault();const c=t.closest('.card'),i=c?._f?.src;if(i==null||i<0)return;
+    const k=t.closest('.ttl,.lead,h1,h2')?'tz':'bz',d=e.key===']'||e.key==='>'?1:-1;t.blur();
+    setTimeout(()=>{change(()=>setOv(i,{[k]:fzStep(S.ov[i]?.[k],d)}));toast(`${k==='tz'?'제목':'본문'} 글자 ${Math.round((S.ov[i]?.[k]||1)*100)}%`)},0);return}if(e.key==='Enter'){e.preventDefault();t.blur()}if(e.key==='Escape'){e.preventDefault();t.textContent=t.dataset.set?(S.set[t.dataset.set]||today()):srcOf(t).now;t.blur()}});
 function setInfo(k,v){v=v.replace(/\s+/g,' ').trim();if(k==='date'&&v===today())v='';if(S.set[k]===v&&v)return;S.set[k]=v;setTimeout(()=>{render();persist()})}
 function srcOf(t){const f=t.closest('.card')._f,ln=f.s.start+ +t.dataset.l,l=linesOf()[ln]??'',a=+t.dataset.s,b=+t.dataset.e;return{ln,l,a,b,now:l.slice(a,b).replace(/\*\*/g,'')}}
 B.addEventListener('focusout',e=>{const t=e.target.closest('.e');if(!t||!t.isConnected)return;onCard(e);if(t.dataset.set){setInfo(t.dataset.set,t.textContent);return}const n=t.textContent.replace(/\s*\n\s*/g,' ').trim(),{ln,l,a,b,now}=srcOf(t);if(n===now.trim())return;
