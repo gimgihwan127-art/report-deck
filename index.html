@@ -403,6 +403,7 @@ table.t .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap
 엑셀 표도 그대로 붙여넣을 수 있어요."></textarea>
     <div class="tray">
       <button class="drop" id="bFile">사진 · 영상 · 문서 넣기 (끌어다 놓아도 됩니다)</button>
+      <button class="drop" id="bPage">+ 글 없이 사진 · 영상만 있는 페이지</button>
       <div class="thumbs" id="thumbs"></div>
     </div>
     <details class="set"><summary>양식 설정</summary>
@@ -430,6 +431,7 @@ table.t .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap
 <div id="toast" role="status" hidden></div>
 <div id="measure" aria-hidden="true"></div>
 <input type="file" id="file" multiple hidden accept="image/*,video/*,.txt,.md,.csv,.tsv,.docx,.pptx">
+<input type="file" id="fpage" multiple hidden accept="image/*,video/*">
 <input type="file" id="fopen" hidden accept=".html,.txt,.md,.docx,.pptx">
 <input type="file" id="flogo" hidden accept="image/*">
 
@@ -450,6 +452,8 @@ table.t .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap
 <tr><td>엑셀에서 복사한 표</td><td>표</td></tr>
 <tr><td>> 강조할 문장</td><td>크게 강조된 문장</td></tr>
 <tr><td>[사진: 파일명.jpg]</td><td>파일을 넣으면 자동으로 생기는 줄. 다른 곳으로 옮기면 사진도 따라갑니다.</td></tr>
+<tr><td>---
+[사진: 파일명.jpg]</td><td>글 없이 사진·영상만 화면 가득 나오는 페이지. ‘+ 사진 페이지’를 누르면 저절로 만들어집니다.</td></tr>
 <tr><td>---</td><td>여기서 슬라이드 나누기</td></tr>
 </table>
 <p>슬라이드의 글자는 눌러서 바로 고칠 수 있고, 사진은 눌러서 중심을 맞추거나 다른 슬라이드로 끌어 옮길 수 있습니다. 내용이 넘치면 글자 크기 조정, 레이아웃 변경, 슬라이드 나누기 순서로 알아서 맞춥니다.</p>
@@ -477,8 +481,8 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
 const COLORS=['#2522CB','#17181C','#0B5A43','#8A1538','#B4380F','#0B4F8A'];
-const FRAME={cover:'표지',agenda:'목차',section:'구분 페이지',end:'마침',A:'제목 왼쪽',B:'제목 위',C:'사진 왼쪽',D:'사진 절반',E:'사진 겹침',F:'사진 전면',G:'제목 왼쪽 + 사진',H:'숫자 강조',I:'사진 모음',J:'크게 보기',K:'원형 비교',L:'한 문장',M:'자료 오른쪽',Z:'자유 배치'};
-const FTHEME={A:['light','blue'],B:['light','grey'],C:['blue','light'],D:['grey','blue'],E:['light','grey'],F:['photo'],G:['blue','light'],H:['grey','light','blue'],I:['light','blue'],J:['blue','light'],K:['light','grey'],L:['blue','light'],M:['light','blue'],Z:['light','blue']};
+const FRAME={cover:'표지',agenda:'목차',section:'구분 페이지',end:'마침',A:'제목 왼쪽',B:'제목 위',C:'사진 왼쪽',D:'사진 절반',E:'사진 겹침',F:'사진 전면',G:'제목 왼쪽 + 사진',H:'숫자 강조',I:'사진 모음',J:'크게 보기',K:'원형 비교',L:'한 문장',M:'자료 오른쪽',Z:'자유 배치',P:'사진·영상만'};
+const FTHEME={A:['light','blue'],B:['light','grey'],C:['blue','light'],D:['grey','blue'],E:['light','grey'],F:['photo'],G:['blue','light'],H:['grey','light','blue'],I:['light','blue'],J:['blue','light'],K:['light','grey'],L:['blue','light'],M:['light','blue'],Z:['light','blue'],P:['photo']};
 /* 디자인 테마. 새 테마는 여기에 하나 더 등록하고 .th-<id> 스타일을 쓰면 된다 */
 const THEMES={
   cobalt:{name:'코발트',sw:['#2522CB','#E8E7E2'],skip:[],bg:{light:'밝은 배경',blue:'대표 색 배경',grey:'회색 배경'},fixed:{cover:'blue',section:'blue',end:'blue',agenda:'light'},ft:{},lay:{}},
@@ -713,6 +717,7 @@ function mosaic(ms,w,h,gap=10){ // 모든 비율을 최대한 자르지 않는 �
 }
 function candidates(s,F,ctx){
   const c={},n=F.media.length,one=F.media[0];
+  if(n&&!s.title&&!F.bl.length&&!F.heads)return['P','I']; // 글 없이 사진·영상만 있는 장은 화면을 꽉 채운다
   const groupsWide=F.heads>=2||F.defs&&F.bl.length<=2&&F.defs.items.length>=3&&F.defs.items.length<=4;
   if(!n){
     c.A=50;c.B=42;
@@ -748,6 +753,7 @@ function candidates(s,F,ctx){
     }else{if(n>=4)c.I=80;else if(n===3)c.I=62;else delete c.I}
     if(n>3){c.E-=20;c.G-=14;c.C-=10}
     if(F.free)c.Z=200;
+    c.P=-999; // 글이 있는 장에서는 직접 골랐을 때만 (글은 원고에 남고 화면에서만 숨는다)
   }
   for(const k in c){if(k===ctx.p1)c[k]-=15;else if(k===ctx.p2)c[k]-=5}
   TH().skip.forEach(k=>delete c[k]);
@@ -756,6 +762,7 @@ function candidates(s,F,ctx){
 function pickTheme(fr,ov,ctx){
   if(fr==='F')return'photo';
   if(ov?.theme)return ov.theme;
+  if(fr==='P')return'photo';
   const o=TH().ft[fr]||FTHEME[fr]||['blue'];
   if(o[0]!==ctx.t1)return o[0];
   if(o[0]==='light'&&ctx.t2!=='light')return'light';
@@ -786,8 +793,8 @@ function mediaHTML(ms,w,h,{x=0,y=0,solo,cls='',gap=10}={}){
 const RZ=['nw','n','ne','e','se','s','sw','w'].map(k=>`<i class="rz" data-rz="${k}"></i>`).join('');
 function figHTML(c){
     const m=c.m,a=m.w/m.h,loss=Math.abs(Math.log(a/(c.w/c.h)));
-    const ct=(m.fit||(m.flat&&loss>.06?'contain':'cover'))==='contain';
-    const st=`left:${c.x.toFixed(1)}px;top:${c.y.toFixed(1)}px;width:${c.w.toFixed(1)}px;height:${c.h.toFixed(1)}px;${ct?`background:${m.bg||(m.type==='video'?'#000':'#fff')}`:''}`;
+    const ct=(m.fit||((c.page?loss>(m.type==='video'?.02:m.flat?.06:.5):m.flat&&loss>.06)?'contain':'cover'))==='contain';
+    const st=`left:${c.x.toFixed(1)}px;top:${c.y.toFixed(1)}px;width:${c.w.toFixed(1)}px;height:${c.h.toFixed(1)}px;${ct?`background:${m.bg||(c.page?'transparent':m.type==='video'?'#000':'#fff')}`:''}`;
     const op=`style="object-position:${m.focus[0]}% ${m.focus[1]}%"`;
     const ops=`<div class="ops"><button data-op="fit">${ct?'꽉 채우기':'전체 보기'}</button><button data-op="rm">빼기</button></div>`;
     return m.type==='video'
@@ -931,6 +938,9 @@ const LAY={
     +`<div class="abs" style="left:56px;top:${s.lead?262:232}px;width:1488px" ><div class="hr"></div></div>`
     +fitBox(bodyHTML(s.groups,{...o,ruled:1,cols:F.heads>2?0:undefined}),{x:56,y:s.lead?290:262,w:790,h:s.lead?554:582,max:1.25})
     +mediaHTML(F.media,640,s.lead?554:582,{x:904,y:s.lead?290:262,solo:F.media.length===1})},
+  P(s,F,o){ // 글 없이 사진·영상만: 한 개면 화면 가득, 여러 개면 비율에 맞춰 빈틈없이 나눈다 (영상은 자르지 않는다)
+    const cs=F.media.length===1?[{x:0,y:0,w:1600,h:900,m:F.media[0]}]:mosaic(F.media,1600,900,8).cells;
+    return`<div class="mz" style="left:0;top:0;width:1600px;height:900px">${cs.map(c=>figHTML({...c,page:1})).join('')}</div>`},
   Z(s,F,o){ // 자유 배치: 사진은 놓은 자리에, 글은 남은 빈자리에 맞춰 흐른다
     const rs=freeRects(F,o.free||{}),sp=freeSpot(rs),{x,y,w,h}=sp;
     const ttl=titleHTML(s,{max:w<560?56:w<860?68:84})+lead(s),bd=bodyHTML(s.groups,{...o,ruled:1,wide:w>=1100?1:0,narrow:w<640?1:0});
@@ -1004,12 +1014,12 @@ function makeNode(s,fr,theme,ov,ctx){
   el.style.setProperty('--brand',ov?.color||S.set.color); // 보고서마다(또는 장마다) 대표 색이 다를 수 있다
   if(ov?.tz)el.style.setProperty('--tz',ov.tz);if(ov?.bz)el.style.setProperty('--bz',ov.bz); // 쓰는 사람이 정한 제목·본문 글자 크기
   const head=s.kind==='cover'?'':`<div class="hd"><span>${esc(ctx.title)}</span><span>${s.sec?String(s.sec.n).padStart(2,'0')+' / '+esc(s.sec.title.text):''}</span><span class="pg"></span></div>`;
-  el.innerHTML=(TH().lay[fr]||LAY[fr])(c,F,{viz:F.viz,free:F.free},ctx)+(fr==='end'?'':head);
+  el.innerHTML=(TH().lay[fr]||LAY[fr])(c,F,{viz:F.viz,free:F.free},ctx)+(fr==='end'||fr==='P'?'':head);
   if(ov?.free&&fr!=='Z'){ // 고른 레이아웃은 그대로 두고, 옮긴 사진만 놓은 자리에 얹는다
     const P=F.media.filter(m=>ov.free[m.id]);
     if(P.length){P.forEach(m=>el.querySelector(`.m[data-m="${m.id}"]`)?.remove());
       const ly=document.createElement('div');ly.className='mz free pin';ly.style.cssText='left:0;top:0;width:1600px;height:900px';
-      ly.innerHTML=P.map(m=>figHTML({...ov.free[m.id],m})).join('');el.append(ly)}
+      ly.innerHTML=P.map(m=>figHTML({...ov.free[m.id],m,page:fr==='P'})).join('');el.append(ly)}
   }
   return el;
 }
@@ -1085,8 +1095,8 @@ function laySlide(s,ov,ctx){
 /* ═════════ 4. 전체 렌더 ═════════ */
 function migrate(old,nu){
   const ovs=[];if(!old)return S.ov.slice(0,nu.slides.length);
-  const used=new Set(),key=s=>s.kind+'|'+(s.title?.text||'');
-  nu.slides.forEach((s,i)=>{const j=old.slides.findIndex((o,k)=>!used.has(k)&&key(o)===key(s));if(j>=0&&s.title){used.add(j);ovs[i]=S.ov[j]||null}});
+  const used=new Set(),key=s=>s.kind+'|'+(s.title?.text||(s.media?.length?'@'+s.media.join('|'):'')); // 제목 없는 사진 장은 사진 이름으로 알아본다
+  nu.slides.forEach((s,i)=>{const j=old.slides.findIndex((o,k)=>!used.has(k)&&key(o)===key(s));if(j>=0&&(s.title||s.media?.length)){used.add(j);ovs[i]=S.ov[j]||null}});
   if(old.slides.length===nu.slides.length)nu.slides.forEach((s,i)=>{if(ovs[i]===undefined&&!used.has(i))ovs[i]=S.ov[i]||null});
   return nu.slides.map((_,i)=>ovs[i]||null);
 }
@@ -1155,15 +1165,16 @@ function paint(){
     else if(f.src<0)h+=`<span>목차 (자동)</span>`;
     else if(f.p>0)h+=`<span>${f.p+1}/${f.n} 이어짐</span>`;
     else{
-      if(f.cands.length)h+=`<select data-b="frame" aria-label="레이아웃">${opt(['','자동 · '+FRAME[f.frame]],ov?.frame)}${f.cands.map(k=>opt([k,FRAME[k]],ov?.frame)).join('')}</select><button data-b="shuf" title="다른 레이아웃으로">바꾸기</button>`;
+      if(f.cands.length)h+=`<select data-b="frame" aria-label="레이아웃">${opt(['','자동 · '+FRAME[f.frame]],ov?.frame)}${f.cands.map(k=>opt([k,FRAME[k]+(k==='P'&&(f.s.title||f.s.groups.length)?' (글 숨김)':'')],ov?.frame)).join('')}</select><button data-b="shuf" title="다른 레이아웃으로">바꾸기</button>`;
       else h+=`<span>${FRAME[f.frame]}</span>`;
       if(kp)h+=`<select data-b="viz" aria-label="숫자 표현">${opt(['','숫자 자동'],ov?.viz)}${Object.entries(VIZ).map(e=>opt(e,ov?.viz)).join('')}</select>`;
       if(f.frame!=='F')h+=`<select data-b="theme" aria-label="배경">${opt(['','배경 자동'],ov?.theme)}${Object.entries(THEME).map(e=>opt(e,ov?.theme)).join('')}</select>`;
       if(ov?.color&&S.set.theme!=='stage')h+=`<button data-b="uncolor" title="이 장에만 따로 입힌 색을 빼고 보고서 대표 색으로 맞추기"><i class="dot" style="background:${esc(ov.color)}"></i>개별 색</button>`;
-      h+=fzHTML('tz','제목',ov?.tz)+(['body'].includes(f.s.kind)?fzHTML('bz','본문',ov?.bz):'');
+      if(f.frame!=='P'&&(f.s.title||f.s.groups.length))h+=fzHTML('tz','제목',ov?.tz)+(['body'].includes(f.s.kind)?fzHTML('bz','본문',ov?.bz):'');
       if(ov?.free)h+=ov.frame==='Z'?`<button data-b="unfree" title="옮긴 사진 위치를 지우고 자동 배치로 되돌리기">자동 배치로</button>`:`<button data-b="unfree" title="옮긴 사진을 이 레이아웃의 원래 자리로 되돌리기">사진 제자리</button>`;
       h+=`<span class="sp"></span>`;
-      if(!['section','end'].includes(f.s.kind))h+=`<button data-b="add" title="사진·영상 넣기">+ 사진</button>`;
+      if(!['section','end'].includes(f.s.kind))h+=`<button data-b="add" title="이 장에 사진·영상 넣기">+ 사진·영상</button>`;
+      h+=`<button data-b="page" title="${f.s.kind==='end'?'이 장 앞에':'이 장 뒤에'} 글 없이 사진·영상만 있는 페이지 넣기">+ 사진 페이지</button>`;
       if(f.s.kind!=='cover')h+=`<button data-b="up" aria-label="앞으로" title="앞으로">↑</button><button data-b="down" aria-label="뒤로" title="뒤로">↓</button><button data-b="del">삭제</button>`;
     }
     const bar=c.children[0];if(bar._h!==h){bar.innerHTML=h;bar._h=h}
@@ -1236,6 +1247,13 @@ function insertAt(i,ms){ // i번째 원본 슬라이드 끝에 넣기
   const L=linesOf(),s=deck.slides[i];let e=s.end;while(e>s.start+1&&!L[e-1]?.trim())e--;
   L.splice(e,0,...ms.map(tokenOf));S.text=L.join('\n');
 }
+function insertPage(i,ms){ // 글 없이 사진·영상만 있는 장을 i번째 장 뒤에 넣고, 새 장의 번호를 돌려준다
+  deck=parse(S.text);const n=deck.slides.length,tk=ms.map(tokenOf);
+  if(!n){S.text='---\n'+tk.join('\n')+'\n';return 0}
+  let j=i==null?n:i+1;if(deck.slides[j-1].kind==='end')j--; // 마침 장 뒤에는 넣지 않는다
+  const L=linesOf(),at=j<n?deck.slides[j].start:L.length;
+  L.splice(at,0,...(at&&L[at-1].trim()?['']:[]),'---',...tk,'');S.text=L.join('\n');return j;
+}
 function rmToken(m){S.text=linesOf().filter(l=>{const t=lexLine(l,0);return!(t.t==='media'&&t.name===m.name)}).join('\n')}
 function autoPlace(ms){ // 파일 이름 → 슬라이드 제목/내용 매칭, 나머지는 빈 슬라이드 순서대로
   deck=parse(S.text);
@@ -1285,7 +1303,8 @@ async function handleFiles(files,at=null,caret=null){
   if(decks.length){const r=await pptText(decks,{fresh:isBlank()});marks=r.marks;if(r.text)textIn=r.text+(textIn?'\n\n'+textIn:'')}
   if(textIn){if(isBlank()){if(S.sample){const keep=new Set([...textIn.matchAll(/\[(?:사진|영상): (.+?)\]/g)].map(m=>m[1]));ms.forEach(m=>keep.add(m.name));S.media=S.media.filter(m=>keep.has(m.name));}S.text=textIn;S.ov=[];deck=null;S.sample=false}else appendText(textIn);msg=decks.length?`PPT ${decks.length}개(${decks.reduce((a,d)=>a+d.slides.length,0)}장)를 합쳤어요. 이 양식으로 다시 그렸습니다`:'문서를 불러왔어요'}
   if(ms.length){
-    if(at!=null){insertAt(at,ms);msg=`${ms.length}개를 넣었어요`}
+    if(at?.page!==undefined){const j=insertPage(at.page,ms);msg=`사진·영상 ${ms.length}개로 페이지를 만들었어요`;setTimeout(()=>{const c=[...B.children].find(c=>c._f?.part===act&&c._f.src===j);if(c){mark(j);c.scrollIntoView({block:'center',behavior:'smooth'})}},60)}
+    else if(at!=null){insertAt(at,ms);msg=`${ms.length}개를 넣었어요`}
     else if(caret!=null){const L=S.text;S.text=L.slice(0,caret)+(caret&&L[caret-1]!=='\n'?'\n':'')+ms.map(tokenOf).join('\n')+'\n'+L.slice(caret);msg=`${ms.length}개를 넣었어요`}
     else msg=autoPlace(ms);
   }
@@ -2185,7 +2204,10 @@ $('#bPpt').onclick=async()=>{if(pptBusy)return;pptBusy=true;$('#bPpt').disabled=
   try{const b=await exportPPT();if(b){dl(b,fname()+'.pptx');toast(`PPT로 저장했어요 (${(b.size/1048576).toFixed(1)}MB). 글자는 파워포인트에서 바로 고칠 수 있어요`,5000)}}
   catch(e){console.error(e);toast('PPT로 바꾸지 못했어요. 다시 한 번 눌러 주세요.',5000)}
   finally{pptBusy=false;$('#bPpt').disabled=!flat.length}};
-let addAt=null;
+let addAt=null,pageAt=null;
+$('#bPage').onclick=()=>{ // 고른 장 뒤, 고른 장이 없으면 맨 끝(마침 장 앞)에 넣는다
+  const on=document.querySelector('.card.on');pageAt=on&&on._f.part===act&&on._f.src>=0?on._f.src:null;$('#fpage').click()};
+$('#fpage').onchange=e=>{if(e.target.files.length)handleFiles(e.target.files,{page:pageAt});pageAt=null;e.target.value=''};
 $('#bFile').onclick=()=>{addAt=null;$('#file').click()};
 $('#file').onchange=e=>{if(e.target.files.length)handleFiles(e.target.files,addAt);addAt=null;e.target.value=''};
 document.querySelectorAll('.info input').forEach(i=>i.oninput=()=>{S.set[i.dataset.set]=i.value.trim();later()});
@@ -2227,8 +2249,9 @@ B.addEventListener('click',e=>{
     const k=b==='rup'?j-1:j+1;if(k<0||k>=R.slides.length)return;[R.slides[j],R.slides[k]]=[R.slides[k],R.slides[j]];undoS.push(JSON.stringify({rawSwap:{part:f.part,a:j,b:k}}));render();persist();return}
   if(b==='uncolor')return change(()=>{setOv(i,{color:null});toast('보고서 대표 색으로 맞췄어요')});
   if(b==='unfree')return change(()=>{const z=S.ov[i]?.frame==='Z';setOv(i,z?{free:null,frame:null}:{free:null});toast(z?'사진을 자동 배치로 되돌렸어요':'사진을 레이아웃 원래 자리로 되돌렸어요')});
-  if(b==='shuf')return change(()=>{const l=f.cands,n=l[(l.indexOf(f.frame)+1)%l.length];setOv(i,{frame:n})});
+  if(b==='shuf')return change(()=>{const l=f.cands.filter(k=>k!=='P'||!(f.s.title||f.s.groups.length)),n=l[(l.indexOf(f.frame)+1)%l.length];setOv(i,{frame:n})});
   if(b==='add'){addAt=i;$('#file').click();return}
+  if(b==='page'){pageAt=i;$('#fpage').click();return}
   if(b==='del')return change(()=>{const L=linesOf();L.splice(f.s.start,f.s.end-f.s.start);S.text=L.join('\n');toast('지웠어요. 되돌리기로 복구할 수 있습니다')});
   if(b==='up'||b==='down'){const j=b==='up'?i-1:i+1,o=deck.slides[j];if(!o||o.kind==='cover')return;
     return change(()=>{const L=linesOf(),[x,y]=i<j?[f.s,o]:[o,f.s];const X=L.slice(x.start,x.end),Y=L.slice(y.start,y.end);if(Y.length&&Y[Y.length-1].trim())Y.push('');S.text=[...L.slice(0,x.start),...Y,...X,...L.slice(y.end)].join('\n')})}
@@ -2279,7 +2302,7 @@ B.addEventListener('pointerdown',e=>{
   const pr=fig.parentElement.getBoundingClientRect();
   fd={fig,c,f,sl,k,id:fig.dataset.m,rz:e.target.dataset.rz||null,x0:e.clientX,y0:e.clientY,r0:rects[fig.dataset.m],r:rects[fig.dataset.m],rects,
     can:f.src>=0&&['body','cover'].includes(f.s.kind)&&f.p===0,
-    keep:f.s.kind==='cover'||(()=>{const fr=(f.part===act?S.ov:S.parts?.[f.part]?.ov||[])[f.src]?.frame;return!!fr&&fr!=='Z'})(), /* 직접 고른 레이아웃이면 글은 그대로, 사진만 옮긴다 */
+    keep:f.s.kind==='cover'||f.frame==='P'||(()=>{const fr=(f.part===act?S.ov:S.parts?.[f.part]?.ov||[])[f.src]?.frame;return!!fr&&fr!=='Z'})(), /* 직접 고른 레이아웃이면 글은 그대로, 사진만 옮긴다 */
     px:(pr.left-sr.left)/k,py:(pr.top-sr.top)/k,css:fig.style.cssText,moved:false};
   fig.setPointerCapture(e.pointerId);e.preventDefault();
 });
